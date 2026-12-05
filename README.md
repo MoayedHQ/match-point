@@ -1,114 +1,313 @@
 # Match Point
 
-سيرفر FiveM تنافسي جاهز: رانكد بفرق، ساحات خاصة، متجر، حقيبة، راديو، ولوحة إدارة كاملة داخل اللعبة.
+A complete competitive FiveM server designed for team based gameplay and ranked matches with dedicated arenas and fully integrated gameplay systems
 
-## المميزات
+Built to deliver a competitive experience with custom interfaces and centralized configuration alongside comprehensive administration tools
 
-- **رانكد:** أطوار 1v1 و2v2 و5v5 وطور التوصيل، بارتيات وأصدقاء، تصويت على الخريطة، نقاط وتيرات، ومنصة لأفضل 3.
-- **الساحات:** 9 ساحات خاصة ولوبي كامل.
-- **الاقتصاد:** كوينز من الفوز، متجر سكنات ومؤثرات وسيارات، وحقيبة بأغراض بداية تتجدد.
-- **الواجهات:** هود، شات، قائمة رئيسية، راديو بموجات، وإشعارات.
-- **الإدارة:** لوحة أدمن داخل اللعبة، عقوبات، سجن، ريبورتات، أنتي شيت، ولوقات ديسكورد.
-- **الديسكورد:** رتب الإدارة تنسحب من رتب الديسكورد، والبوت ينشئ رومات اللوقات تلقائيًا.
+## Features
 
-## المتطلبات
+### Ranked System
 
-- FiveM server artifacts (الإصدار الموصى به من Cfx.re) مع OneSync.
-- MySQL أو MariaDB.
-- لايسنس سيرفر من [portal.cfx.re](https://portal.cfx.re).
-- بوت ديسكورد مفعّل عليه Server Members Intent (اختياري، تقدر تعطل نظام الديسكورد).
+- 1v1 and 2v2 and 5v5 competitive game modes
+- Delivery game mode
+- Party and friends system
+- Interactive map voting
+- Competitive ranking points and tiers
+- Dedicated podium for the top three players
 
-## التثبيت
+### Maps and Arenas
 
-1. حمّل الملفات وفك ملفات الـ FiveM server artifacts داخل مجلد `FXServer`.
-2. ثبّت MySQL أو MariaDB وحط اسم قاعدة البيانات في رابط الاتصال داخل `cfg/secrets.cfg`. قاعدة البيانات والجداول تنشأ تلقائيًا لما تشغّل `start-server.bat`. لو ما انشأت، أنشئ قاعدة بيانات فاضية بنفس الاسم يدويًا من phpMyAdmin أو HeidiSQL.
-3. افتح `cfg/secrets.cfg` وعبّي القيم (مفتاح السيرفر، الداتابيس، توكن البوت).
-4. حط اللايسنس حقك في `cfg/permissions.cfg` عشان تاخذ صلاحية Owner.
-5. عدّل `cfg/discord.cfg` على سيرفر الديسكورد حقك، وعدّل معرّفات الرتب في `resources/[matchpoint]/[core]/mp_config/server/discord.lua`.
-6. شغّل `start-server.bat`.
-7. اكتب `buildrooms` في كونسول السيرفر عشان البوت ينشئ رومات اللوقات.
+- 9 dedicated competitive arenas
+- Fully equipped main lobby
 
-كل الإعدادات مشروحة في [CONFIG.md](CONFIG.md).
+### Economy and Inventory
 
-## هيكلة الملفات
+- Earn coins by winning matches
+- Dedicated shop for skins and effects and vehicles
+- Integrated inventory system
+- Automatically replenished starter items
 
-| المسار | المحتوى |
+### User Interface
+
+- Custom HUD
+- Chat system
+- Main menu
+- Radio with multiple frequencies
+- Notification system
+
+### Administration
+
+- Comprehensive in-game administration panel
+- Player punishment system
+- Jail system
+- Player reporting system
+- Integrated anti-cheat system
+- Discord activity logging
+
+### Discord Integration
+
+- Automatic staff permission synchronization with Discord roles
+- Automatic creation of Discord log channels
+- Optional integration with centralized configuration
+
+## Requirements
+
+Make sure the following requirements are available before starting the server
+
+| Requirement | Description |
 | --- | --- |
-| `cfg/` | إعدادات السيرفر والصلاحيات وترتيب تشغيل السكربتات |
-| `resources/[matchpoint]/[core]/` | الأساسيات: المكتبة، الإعدادات، الحسابات والصلاحيات، الديسكورد، الهوية |
-| `resources/[matchpoint]/[gameplay]/` | اللعب: السبون، الشخصية، الحقيبة، الرانكد، المتجر، العالم |
-| `resources/[matchpoint]/[interface]/` | الواجهات: الهود، الشات، القائمة، الإشعارات، الراديو |
-| `resources/[matchpoint]/[maps]/` | الساحات واللوبي |
-| `resources/[matchpoint]/[staff]/` | الإدارة: لوحة الأدمن، العقوبات، السجن، الريبورتات، الأنتي شيت |
-| `resources/[dependencies]/` | سكربتات خارجية: oxmysql و pma-voice |
+| FiveM Server Artifacts | Recommended build from Cfx.re |
+| OneSync | Required for server synchronization |
+| MySQL or MariaDB | Database management |
+| Server License | Available at [Cfx.re Portal](https://portal.cfx.re/) |
+| Discord Bot | Optional with Server Members Intent enabled |
 
-كل سكربت له نفس الترتيب: `fxmanifest.lua` ثم `client/` و `server/` و `shared/`، والواجهة في `web/` (المصدر في `web/src` والنسخة الجاهزة في `web/dist`).
+## Installation
 
-## تعديل الواجهات
+### Step 01 — Server Artifacts
 
-النسخ الجاهزة موجودة، فما تحتاج تبني شيء عشان تشغل السيرفر. لو عدّلت على واجهة:
+Download the recommended FiveM Server Artifacts and extract the files into the `FXServer` directory
 
+### Step 02 — Database
+
+Install MySQL or MariaDB and configure the database connection inside `cfg/secrets.cfg`
+
+The database and required tables are automatically created when launching `start-server.bat`
+
+If automatic database creation fails you can manually create an empty database with the same name using phpMyAdmin or HeidiSQL
+
+### Step 03 — Server Configuration
+
+Open `cfg/secrets.cfg` and configure the required credentials
+
+- Server license key
+- Database connection
+- Discord bot token if Discord integration is enabled
+
+### Step 04 — Owner Permissions
+
+Open `cfg/permissions.cfg` and add your FiveM player license identifier to receive Owner permissions
+
+### Step 05 — Discord Configuration
+
+If you want to enable Discord integration configure the following files
+
+```text
+cfg/discord.cfg
+resources/[matchpoint]/[core]/mp_config/server/discord.lua
 ```
-cd resources/[matchpoint]/[interface]/mp_hud/web
+
+Update the Discord server information and staff role identifiers according to your Discord server
+
+### Step 06 — Launch the Server
+
+Start the server using the following file
+
+```text
+start-server.bat
+```
+
+### Step 07 — Discord Log Channels
+
+Run the following command in the server console if Discord integration is enabled
+
+```text
+buildrooms
+```
+
+The bot will automatically create the required Discord log channels
+
+For detailed configuration instructions refer to [CONFIG.md](https://github.com/i-StarKK/match-point/blob/main/CONFIG.md)
+
+## Project Structure
+
+The project follows an organized resource structure designed to simplify development and configuration and maintenance
+
+```text
+Match Point/
+├── FXServer/
+├── cfg/
+├── resources/
+│   ├── [matchpoint]/
+│   │   ├── [core]/
+│   │   ├── [gameplay]/
+│   │   ├── [interface]/
+│   │   ├── [maps]/
+│   │   └── [staff]/
+│   └── [dependencies]/
+├── start-server.bat
+├── CONFIG.md
+└── README.md
+```
+
+| Directory | Description |
+| --- | --- |
+| `cfg/` | Server configuration and permissions and resource startup order |
+| `[core]` | Core library and configuration and accounts and permissions and Discord integration and identity |
+| `[gameplay]` | Spawn and character customization and inventory and ranked and shop and world systems |
+| `[interface]` | HUD and chat and main menu and notifications and radio |
+| `[maps]` | Competitive arenas and main lobby |
+| `[staff]` | Administration and punishments and jail and reports and anti-cheat |
+| `[dependencies]` | External dependencies including oxmysql and pma-voice |
+
+## Resource Architecture
+
+Each resource follows a consistent structure based on its functionality
+
+```text
+resource/
+├── fxmanifest.lua
+├── client/
+├── server/
+├── shared/
+└── web/
+    ├── src/
+    └── dist/
+```
+
+| Directory | Purpose |
+| --- | --- |
+| `fxmanifest.lua` | Resource manifest and metadata |
+| `client/` | Client side logic |
+| `server/` | Server side logic |
+| `shared/` | Shared logic and configuration |
+| `web/src/` | Interface source files |
+| `web/dist/` | Production ready interface files |
+
+## Interface Development
+
+All interfaces are prebuilt and ready for production
+
+No additional build steps are required to start the server
+
+If you make changes to an interface you will need to rebuild it before the changes become available in-game
+
+### Rebuild an Interface
+
+Navigate to the `web` directory of the resource you want to modify
+
+Example using the HUD resource
+
+```bash
+cd "resources/[matchpoint]/[interface]/mp_hud/web"
 npm install
 npm run build
 ```
 
-## لو الواجهات ما اشتغلت
+Restart the resource after completing the build
 
-كل واجهة لها نسخة جاهزة في `web/dist` والسكربت يقرأ منها مباشرة. لو واجهة ما طلعت أو طلعت شاشة فاضية، جرّب بالترتيب:
+### Interface Resources
 
-1. **تأكد إن مجلد `dist` موجود.** لازم تلقى `web/dist/index.html` ومجلد `web/dist/assets` داخل السكربت. بعض برامج التحميل أو ملف `.gitignore` عندك ممكن يحذف مجلدات `dist`.
-2. **ابنِ الواجهة من جديد.** تحتاج [Node.js](https://nodejs.org) نسخة 18 أو أحدث، ثم داخل مجلد `web` حق السكربت:
-
-   ```
-   npm install
-   npm run build
-   ```
-
-3. **أعد تشغيل السكربت** من كونسول السيرفر: `ensure mp_hud` (غيّر الاسم حسب السكربت)، أو أعد تشغيل السيرفر كامل.
-4. **امسح كاش السيرفر** لو التعديل ما ظهر: طفّ السيرفر واحذف مجلد `cache` ثم شغّله.
-5. **شوف الخطأ نفسه.** داخل اللعبة اضغط `F8` وشوف الأخطاء الحمراء، وفي كونسول السيرفر شوف هل السكربت اشتغل أو فيه خطأ وقت التشغيل.
-
-السكربتات اللي لها واجهة:
-
-| المجلد | السكربتات |
+| Category | Resources |
 | --- | --- |
-| `[gameplay]` | mp_appearance, mp_inventory, mp_ranked, mp_shop |
-| `[interface]` | mp_chat, mp_hud, mp_menu, mp_notify, mp_radio |
-| `[staff]` | mp_admin, mp_jail, mp_punishments, mp_reports |
+| Gameplay | `mp_appearance` `mp_inventory` `mp_ranked` `mp_shop` |
+| Interface | `mp_chat` `mp_hud` `mp_menu` `mp_notify` `mp_radio` |
+| Staff | `mp_admin` `mp_jail` `mp_punishments` `mp_reports` |
 
-لبناء كل الواجهات مرة وحدة، من المجلد الرئيسي في Git Bash:
+### Rebuild All Interfaces
 
-```
-for d in resources/\[matchpoint\]/*/*/web; do (cd "$d" && npm install && npm run build); done
+Open Git Bash from the server root directory and execute the following command
+
+```bash
+for d in resources/\[matchpoint\]/*/*/web; do
+    (cd "$d" && npm install && npm run build)
+done
 ```
 
-مشاكل شائعة:
+This command installs the required dependencies and rebuilds all available interfaces
 
-- **`npm` غير معروف:** Node.js مو مثبت، ثبّته وافتح نافذة أوامر جديدة.
-- **الواجهة تطلع لكن الأزرار ما تستجيب:** غالبًا السكربت نفسه فيه خطأ في السيرفر، شوف الكونسول.
-- **الصوت أو الراديو ما يشتغل:** تأكد إن `pma-voice` شغال وإنه قبل `mp_radio` في `cfg/resources.cfg`.
-- **ما تنحفظ البيانات أو ما تفتح القوائم:** تأكد من رابط الداتابيس في `cfg/secrets.cfg` وإن `oxmysql` اشتغل بدون أخطاء.
+## Troubleshooting
 
-## أوامر مفيدة
+If an interface fails to load or displays a blank screen follow the steps below
 
-| الأمر | وش يسوي |
+### 01 — Verify Production Files
+
+Make sure the affected resource contains the following files and directories
+
+```text
+web/dist/index.html
+web/dist/assets/
+```
+
+Some download tools or repository configurations may exclude the `dist` directory
+
+### 02 — Rebuild the Interface
+
+Make sure [Node.js](https://nodejs.org/) version 18 or newer is installed
+
+Navigate to the resource `web` directory and execute the following commands
+
+```bash
+npm install
+npm run build
+```
+
+### 03 — Restart the Resource
+
+Execute the following command in the server console
+
+```text
+ensure mp_hud
+```
+
+Replace `mp_hud` with the affected resource name
+
+You can also restart the entire server if necessary
+
+### 04 — Clear Server Cache
+
+If the latest changes are not appearing in-game stop the server and remove the `cache` directory before restarting the server
+
+### 05 — Review Console Errors
+
+Open the client console using `F8` and check for interface or runtime errors
+
+Review the server console to identify resource startup failures or server side errors
+
+## Common Issues
+
+| Issue | Recommended Solution |
 | --- | --- |
-| `F1` | القائمة الرئيسية |
-| `F2` | قائمة الرانكد |
-| `F4` | الراديو |
-| `/ff` | الانسحاب من مباراة الرانكد |
-| `/report` | ريبورت على لاعب |
-| `buildrooms` | (كونسول) إنشاء رومات اللوقات في الديسكورد |
+| npm command not recognized | Install Node.js and reopen the terminal |
+| Interface displays a blank screen | Verify production files and rebuild the interface |
+| Interface buttons are not responding | Review client and server console errors |
+| Voice or radio is not working | Make sure pma-voice starts before mp_radio in `cfg/resources.cfg` |
+| Player data is not being saved | Verify the database connection in `cfg/secrets.cfg` |
+| Menus are not opening | Verify that oxmysql and the required resources started successfully |
+| Interface changes are not appearing | Rebuild the interface and restart the affected resource |
 
-## السكربتات الخارجية
+## Commands and Keybinds
 
-- [oxmysql](https://github.com/overextended/oxmysql)
-- [pma-voice](https://github.com/AvarianKnight/pma-voice)
+| Command | Description |
+| --- | --- |
+| `F1` | Open the main menu |
+| `F2` | Open the ranked menu |
+| `F4` | Open the radio |
+| `/ff` | Forfeit a ranked match |
+| `/report` | Report a player |
+| `buildrooms` | Generate Discord log channels from the server console |
 
-كل واحد منها تحت ترخيصه الخاص.
+## Configuration
 
-## الإعداد
+Match Point provides centralized configuration to simplify server management and customization without requiring unnecessary changes to the internal resource logic
 
-تم بإعداد Moayed.
+All available settings and configuration instructions are documented in [CONFIG.md](https://github.com/i-StarKK/match-point/blob/main/CONFIG.md)
+
+## Dependencies
+
+The following external resources are required to support core server functionality
+
+| Resource | Purpose |
+| --- | --- |
+| [oxmysql](https://github.com/overextended/oxmysql) | Database connectivity and management |
+| [pma-voice](https://github.com/AvarianKnight/pma-voice) | Voice communication and radio functionality |
+
+All external resources remain subject to their respective licenses
+
+---
+
+**MATCH POINT**
+
+Competitive by Design
+
+Engineered by **Moayed**
