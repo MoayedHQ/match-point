@@ -21,7 +21,7 @@
 ## التثبيت
 
 1. حمّل الملفات وفك ملفات الـ FiveM server artifacts داخل مجلد `FXServer`.
-2. أنشئ قاعدة بيانات فاضية. الجداول تنشأ تلقائيًا مع أول تشغيل.
+2. ثبّت MySQL أو MariaDB وحط اسم قاعدة البيانات في رابط الاتصال داخل `cfg/secrets.cfg`. قاعدة البيانات والجداول تنشأ تلقائيًا لما تشغّل `start-server.bat`. لو ما انشأت، أنشئ قاعدة بيانات فاضية بنفس الاسم يدويًا من phpMyAdmin أو HeidiSQL.
 3. افتح `cfg/secrets.cfg` وعبّي القيم (مفتاح السيرفر، الداتابيس، توكن البوت).
 4. حط اللايسنس حقك في `cfg/permissions.cfg` عشان تاخذ صلاحية Owner.
 5. عدّل `cfg/discord.cfg` على سيرفر الديسكورد حقك، وعدّل معرّفات الرتب في `resources/[matchpoint]/[core]/mp_config/server/discord.lua`.

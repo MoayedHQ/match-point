@@ -13,5 +13,7 @@ if not exist FXServer\FXServer.exe (
     exit /b 1
 )
 
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0resources\[matchpoint]\[core]\mp_base\server\boot\.dbinit.ps1"
+
 FXServer\FXServer.exe +set onesync on +exec cfg/server.cfg
 pause
