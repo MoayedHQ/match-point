@@ -1,30 +1,31 @@
-Match Point — Proprietary License
+Match Point — Free, Non-Commercial License
 Copyright (c) 2026 Moayed. All rights reserved.
 
 This software and all of its files, source code, interfaces, assets, and
-documentation (the "Software") are the exclusive property of Moayed (the
-"Author") and are protected by copyright law.
+documentation (the "Software") were released and published for free by Moayed
+(the "Author"). You are free to download, use, modify, and share it, subject
+to the terms below.
 
-1. Grant of Use
-   The Author grants you a personal, non-exclusive, non-transferable license
-   to download and run one instance of the Software on your own FiveM server
-   for your own use.
+1. Permitted Use
+   a. You may download and run the Software on any FiveM server.
+   b. You may modify the Software for your own use.
+   c. You may redistribute and share the Software, in original or modified
+      form, FREE OF CHARGE.
 
-2. Restrictions
+2. Prohibited Use
    You may NOT, in whole or in part:
-   a. Sell, resell, rent, lease, sublicense, or otherwise commercially
-      distribute the Software or any copy of it.
-   b. Redistribute, republish, mirror, or share the Software with any third
-      party, whether for payment or free of charge.
-   c. Claim authorship of the Software or remove, alter, or obscure this
-      license, the "Engineered by Moayed" credit, or any copyright notice.
-   d. Use the Software, or any derivative of it, as a product or service that
-      you offer for sale.
+   a. Sell, resell, rent, lease, or charge any fee or payment for the
+      Software or any copy or modified version of it.
+   b. Place the Software behind any paywall, paid download, paid "leak", or
+      any arrangement where money, points, or paid membership is required to
+      obtain it.
+   c. Offer the Software, or any derivative of it, as a paid product or paid
+      service.
 
-3. Modifications
-   You may modify the Software for your own private use on your own server.
-   Modified versions remain subject to this license and may not be
-   distributed or sold.
+3. Attribution
+   When you redistribute or share the Software, you must keep this license
+   file, the copyright notice, and the "Engineered by Moayed" credit intact.
+   You may not claim authorship of the Software.
 
 4. Third-Party Components
    The Software includes external resources (such as oxmysql and pma-voice)
@@ -33,13 +34,10 @@ documentation (the "Software") are the exclusive property of Moayed (the
    terms.
 
 5. Termination
-   This license terminates automatically if you breach any of its terms. Upon
-   termination you must stop using the Software and delete all copies in your
-   possession.
+   This license terminates automatically if you sell the Software or
+   otherwise breach any of its terms.
 
 6. No Warranty
    The Software is provided "AS IS", without warranty of any kind, express or
    implied. In no event shall the Author be liable for any claim, damages, or
    other liability arising from the use of the Software.
-
-For any licensing arrangement beyond the terms above, contact the Author.
