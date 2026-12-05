@@ -1,0 +1,28 @@
+.canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: block;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+.field {
+  position: fixed;
+  top: -100px;
+  left: -100px;
+  z-index: 149;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: transparent;
+  caret-color: transparent;
+  font-size: 17px;
+  opacity: 0;
+  pointer-events: none;
+  user-select: text;
+}

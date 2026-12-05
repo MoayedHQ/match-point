@@ -1,0 +1,14 @@
+# Server runtime
+/FXServer/
+/cache/
+/txData/
+/db/
+/.backup/
+*.log
+
+# Tooling
+node_modules/
+__pycache__/
+*.tsbuildinfo
+/.vscode/
+/.idea/

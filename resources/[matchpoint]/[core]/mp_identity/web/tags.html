@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <style>
+      @font-face {
+        font-family: 'LBarlow';
+        src: url('barlow700.woff2') format('woff2');
+        font-weight: 700;
+      }
+      @font-face {
+        font-family: 'LAnton';
+        src: url('anton.woff2') format('woff2');
+      }
+      html,
+      body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: transparent;
+        pointer-events: none;
+      }
+      #tags {
+        position: fixed;
+        inset: 0;
+      }
+      .tag {
+        position: absolute;
+        left: 0;
+        top: 0;
+        white-space: nowrap;
+        display: none;
+        transform-origin: 50% 100%;
+        will-change: transform, opacity;
+        font-size: 22px;
+        line-height: 1;
+        letter-spacing: 0.01em;
+        text-shadow:
+          0 0 3px rgba(0, 0, 0, 0.95),
+          0 1px 2px rgba(0, 0, 0, 0.9),
+          0 0 8px rgba(0, 0, 0, 0.55);
+      }
+      .tag {
+        direction: ltr;
+        unicode-bidi: isolate;
+      }
+      .tag > span {
+        unicode-bidi: isolate;
+      }
+      .tag .emoji {
+        font-family: 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+        font-weight: 400;
+      }
+      .tag .sep {
+        color: rgba(255, 255, 255, 0.55);
+        font-weight: 600;
+      }
+      .tag .id {
+        color: #fff;
+      }
+      .f-barlow {
+        font-family: 'LBarlow', 'Segoe UI', sans-serif;
+      }
+      .f-anton {
+        font-family: 'LAnton', Impact, sans-serif;
+        font-weight: 400 !important;
+        letter-spacing: 0.03em;
+      }
+      .f-segoe {
+        font-family: 'Segoe UI', sans-serif;
+      }
+      .f-impact {
+        font-family: Impact, 'LAnton', sans-serif;
+        font-weight: 400 !important;
+      }
+      .f-georgia {
+        font-family: Georgia, serif;
+      }
+      .f-mono {
+        font-family: 'Courier New', monospace;
+      }
+      .f-trebuchet {
+        font-family: 'Trebuchet MS', sans-serif;
+      }
+      .f-comic {
+        font-family: 'Comic Sans MS', cursive;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="tags"></div>
+    <script>
+      (function () {
+        var root = document.getElementById('tags');
+        var nodes = {};
+        var styles = {};
+        var visible = {};
+        var EMOJI = /(\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
+        var SEPARATOR = ' | ';
+
+        function textPart(cls, text) {
+          var span = document.createElement('span');
+          span.className = cls;
+          span.textContent = text;
+          return span;
+        }
+
+        function decorate(text) {
+          var span = document.createElement('span');
+          var parts = String(text).split(/((?:\p{Extended_Pictographic}|\p{Regional_Indicator}|‍|️)+)/u);
+          for (var i = 0; i < parts.length; i++) {
+            if (!parts[i]) continue;
+            span.appendChild(textPart(EMOJI.test(parts[i]) ? 'emoji' : '', parts[i]));
+          }
+          return span;
+        }
+
+        function build(id) {
+          var d = styles[id];
+          var el = nodes[id];
+          if (!el) {
+            el = document.createElement('div');
+            nodes[id] = el;
+            root.appendChild(el);
+          }
+          el.className = 'tag f-' + (d.f || 'barlow');
+          el.style.fontWeight = d.b === false ? '500' : '700';
+          el.textContent = '';
+          if (d.o) {
+            el.appendChild(textPart('id', d.l || ''));
+            el._w = 0;
+            return;
+          }
+          if (d.p) {
+            el.appendChild(decorate(d.p));
+            el.appendChild(document.createTextNode(' '));
+          }
+          var name = decorate(d.n || '');
+          name.dir = 'auto';
+          name.style.color = d.c || '#FFFFFF';
+          el.appendChild(name);
+          if (d.s) {
+            el.appendChild(document.createTextNode(' '));
+            el.appendChild(decorate(d.s));
+          }
+          el.appendChild(textPart('sep', SEPARATOR));
+          el.appendChild(textPart('id', d.l || ''));
+          el._w = 0;
+        }
+
+        function remove(id) {
+          delete styles[id];
+          if (nodes[id]) {
+            root.removeChild(nodes[id]);
+            delete nodes[id];
+          }
+          delete visible[id];
+        }
+
+        function frame(list) {
+          var W = window.innerWidth,
+            H = window.innerHeight;
+          var seen = {};
+          for (var i = 0; i < list.length; i++) {
+            var p = list[i];
+            var id = p[0];
+            var el = nodes[id];
+            if (!el) continue;
+            seen[id] = true;
+            if (!visible[id]) {
+              el.style.display = 'block';
+              visible[id] = true;
+              el._w = 0;
+            }
+            if (!el._w) el._w = el.offsetWidth;
+            var s = p[3];
+            var x = p[1] * W - el._w * 0.5;
+            var y = p[2] * H - el.offsetHeight;
+            el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + s + ')';
+            el.style.opacity = p[4];
+          }
+          for (var key in visible) {
+            if (!seen[key] && nodes[key]) {
+              nodes[key].style.display = 'none';
+              delete visible[key];
+            }
+          }
+        }
+
+        window.addEventListener('message', function (event) {
+          var m = event.data;
+          if (!m || typeof m !== 'object') return;
+          if (m.t === 'f') frame(m.l || []);
+          else if (m.t === 's' && m.d) {
+            styles[m.id] = m.d;
+            build(m.id);
+          } else if (m.t === 'x') remove(m.id);
+        });
+
+        fetch('https://' + (window.GetParentResourceName ? window.GetParentResourceName() : 'mp_identity') + '/ready', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: '{}',
+        }).catch(function () {});
+      })();
+    </script>
+  </body>
+</html>

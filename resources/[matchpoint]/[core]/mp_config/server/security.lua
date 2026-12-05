@@ -1,0 +1,63 @@
+MPServerConfig = MPServerConfig or {}
+
+MPServerConfig.Security = {
+    Window = 60,
+    NotifyStaffScore = 10,
+    KickScore = 60,
+    StaffAlertCooldown = 30,
+    StoreLimitPerMinute = 20,
+    FlushInterval = 5,
+
+    BlockExplosions = true,
+    AllowedExplosionTypes = {},
+    WorldExplosionTypes = { 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17, 23, 24, 26, 27, 28, 29, 30, 31, 34 },
+    WorldExplosionLimit = 30,
+    WorldExplosionWindow = 10,
+    WorldExplosionMaxDistance = 250.0,
+    WorldExplosionMaxDamageScale = 1.01,
+    ExplosionReportCooldown = 3,
+    BlockClientEntities = true,
+    AllowedClientObjects = { 'prop_cs_hand_radio', 'mp_shield_big' },
+    AllowedClientPeds = { 'mp_m_freemode_01', 'mp_f_freemode_01', 'a_c_chimp', 'a_c_rottweiler', 'a_c_coyote' },
+    EntityReportCooldown = 5,
+    BlockWeaponNetEvents = true,
+    BlockClearPedTasks = true,
+
+    CheckInterval = 3,
+    WeaponAuthorization = true,
+    WeaponAction = 'remove',
+    AlwaysAllowedWeapons = { 'WEAPON_UNARMED', 'GADGET_PARACHUTE' },
+    MaxArmour = 100,
+    EditorExemptSeconds = 600,
+
+    Client = {
+        Enabled = true,
+        HeartbeatSeconds = 10,
+        HeartbeatGrace = 60,
+        BlipScanSeconds = 4,
+        KickOnDevtools = true,
+        BanOnBlips = true,
+        StaffPermission = 'admin.menu',
+        FlagLimit = 6,
+        FlagWindow = 10,
+    },
+
+    Combat = {
+        LogKills = true,
+        LogNpcKills = false,
+        Enabled = true,
+        HeadComponent = 20,
+        LongKillDistance = 90.0,
+        FlushSeconds = 60,
+        RetentionDays = 30,
+        RecentKills = 25,
+        MinKillsForFlags = 25,
+        MinHitsForFlags = 150,
+        Flags = {
+            HeadKillRate = 0.7,
+            HeadHitRate = 0.55,
+            LongKillRate = 0.35,
+            KillDeathRatio = 6.0,
+        },
+    },
+}

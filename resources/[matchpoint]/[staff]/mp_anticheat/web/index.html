@@ -1,0 +1,41 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+  </head>
+
+  <body>
+    <script>
+      (function () {
+        var name = typeof GetParentResourceName === 'function' ? GetParentResourceName() : 'mp_anticheat';
+        var sent = false;
+        function post(path, body) {
+          try {
+            fetch('https://' + name + '/' + path, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(body || {}),
+            });
+          } catch (e) {}
+        }
+
+        function report(method) {
+          if (sent) return;
+          sent = true;
+          post('devtools', { method: method });
+        }
+
+        setInterval(function () {
+          var start = performance.now();
+          debugger;
+          if (performance.now() - start > 500) report('debugger');
+        }, 2000);
+        setInterval(function () {
+          post('beat');
+        }, 5000);
+
+        post('beat');
+      })();
+    </script>
+  </body>
+</html>

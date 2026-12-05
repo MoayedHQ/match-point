@@ -1,0 +1,21 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.ttf binary
+*.woff binary
+*.woff2 binary
+*.ogg binary
+*.mp3 binary
+*.wav binary
+*.gfx binary
+*.ytd binary
+*.ydr binary
+*.ydd binary
+*.yft binary
+*.ybn binary
+*.ymap binary
+*.ytyp binary

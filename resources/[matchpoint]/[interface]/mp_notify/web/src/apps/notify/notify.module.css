@@ -1,0 +1,68 @@
+.stack {
+  position: fixed;
+  top: 34vh;
+  right: 0;
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  width: 400px;
+  pointer-events: none;
+}
+.toast.toast {
+  display: flex;
+  align-items: stretch;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: var(--ink);
+  clip-path: polygon(14px 0, 100% 0, 100% 100%, 0 100%);
+  font-family: var(--f-text);
+  animation: toastIn 170ms ease-out;
+  transition:
+    opacity 200ms linear,
+    transform 200ms ease-in;
+}
+.leaving {
+  opacity: 0;
+  transform: translateX(40px);
+}
+.icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 50px;
+  padding-left: 8px;
+  background: var(--steel);
+  color: var(--ink);
+}
+.text {
+  min-width: 0;
+  padding: 10px 26px 11px 14px;
+  color: var(--bone);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.success .icon {
+  background: var(--success);
+}
+.error .icon {
+  background: var(--ember);
+}
+.warning .icon {
+  background: var(--warning);
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

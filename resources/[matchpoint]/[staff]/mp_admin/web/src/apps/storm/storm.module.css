@@ -1,0 +1,195 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 480;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, rgba(6, 6, 8, 0.62) 0, rgba(6, 6, 8, 0.28) 70%);
+  color: #f2efe9;
+  font-family: var(--font);
+  pointer-events: none;
+  animation: stormIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.art {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(1000px, 118vh);
+  height: min(1000px, 118vh);
+  opacity: 0.5;
+  stroke: rgba(236, 233, 227, 0.55);
+  stroke-width: 0.35;
+  stroke-linecap: round;
+  transform: translate(-50%, -50%);
+}
+.stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 34px 60px;
+  text-align: center;
+}
+.stage p {
+  margin: 0 0 8px;
+  color: #ff4a1c;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.stage h1 {
+  margin: 0;
+  font-family: var(--f-display);
+  font-size: min(92px, 10vh);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  line-height: 1.05;
+  text-transform: uppercase;
+}
+.stage span {
+  margin-top: 10px;
+  color: #b9b8b6;
+  font-size: 18px;
+}
+.stage em {
+  margin-top: 26px;
+  color: #a8a8ab;
+  font-size: 14px;
+  font-style: normal;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.stage b {
+  font-family: var(--f-display);
+  font-size: min(128px, 14vh);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.final .stage b {
+  color: #ff4a1c;
+  font-size: min(240px, 26vh);
+  animation: stormTick 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.final .art {
+  opacity: 0.8;
+}
+.final .arms {
+  animation-duration: 4s;
+}
+
+.arms {
+  transform-origin: 100px 100px;
+  animation: stormTurn 22s linear infinite;
+}
+.armHot {
+  stroke: #ff4a1c;
+}
+.ring {
+  transform-origin: 100px 100px;
+  animation: stormTurn 70s linear infinite reverse;
+}
+.eye {
+  stroke: rgba(236, 233, 227, 0.9);
+}
+.core {
+  fill: #ff4a1c;
+  stroke: none;
+  animation: stormPulse 1.6s ease-in-out infinite;
+}
+
+.dock {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  z-index: 480;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 360px;
+  padding: 9px 20px 11px 12px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: rgba(10, 10, 12, 0.88);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 16px 36px rgba(0, 0, 0, 0.5);
+  color: #f2efe9;
+  font-family: var(--font);
+  pointer-events: none;
+  transform: translateX(-50%);
+  animation: stormDock 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.dockArt {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  stroke: rgba(236, 233, 227, 0.75);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+.dock div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+.dock strong {
+  font-family: var(--f-display);
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+.dock span {
+  color: #a8a8ab;
+  font-size: 13px;
+}
+.dock b {
+  font-family: var(--f-display);
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 1;
+}
+.dock > i {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: #ff4a1c;
+  transform-origin: left;
+  transition: transform 0.3s linear;
+}
+
+@keyframes stormIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes stormDock {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+}
+@keyframes stormTurn {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+@keyframes stormPulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@keyframes stormTick {
+  from {
+    opacity: 0.4;
+    transform: scale(1.22);
+  }
+}

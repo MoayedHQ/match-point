@@ -1,0 +1,13 @@
+:root {
+  --ink: #0a0a0b;
+  --ink-2: #131315;
+  --ink-3: #242427;
+  --bone: #e6e7ea;
+  --ash: #94959b;
+  --dust: #5a5b61;
+  --ember: #ff3f14;
+  --blood: #e5260c;
+  --steel: #d9dbe0;
+  --f-display: 'Anton', Impact, sans-serif;
+  --f-text: 'Barlow Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif;
+}

@@ -1,0 +1,98 @@
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  background: rgba(133, 3, 3, 0.95);
+  color: whitesmoke;
+  font-family: Roboto, 'Segoe UI', Helvetica, Arial, sans-serif;
+  pointer-events: none;
+  animation: warnIn 225ms ease-out;
+}
+.pulse {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  animation: warnPulse 500ms ease-in-out;
+}
+.box {
+  position: relative;
+  max-width: 700px;
+}
+.inner {
+  padding: 32px;
+  border: 3px dashed whitesmoke;
+  border-radius: 12px;
+}
+.inner h1 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: max-content;
+  margin: -20px auto 18px;
+  padding-bottom: 5px;
+  border-bottom: 2px solid whitesmoke;
+  font-size: 3rem;
+  font-weight: 700;
+  line-height: 1.17;
+}
+.inner h1 svg {
+  color: darksalmon;
+}
+.reason {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: 1px;
+  line-height: 1.33;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.author {
+  margin: 12px 0 -20px;
+  font-size: 0.875rem;
+  font-weight: 400;
+  letter-spacing: 1px;
+  opacity: 0.85;
+  text-align: right;
+}
+.stale {
+  margin: 1rem 0 0;
+  font-weight: 600;
+  letter-spacing: 1px;
+  opacity: 0.85;
+  text-align: center;
+}
+.instruction {
+  position: relative;
+  margin: 0;
+  font-weight: 400;
+}
+.instruction kbd {
+  padding: 0.15rem 0.35rem;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  font-family: var(--mono);
+  font-size: 1.25em;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+@keyframes warnIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes warnPulse {
+  50% {
+    opacity: 1;
+  }
+}

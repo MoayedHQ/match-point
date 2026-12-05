@@ -1,0 +1,250 @@
+.anchor {
+  --gold: #d9b24a;
+  --lcd: #c9d36a;
+  --lcd-dim: rgba(201, 211, 106, 0.42);
+  position: fixed;
+  right: 40px;
+  bottom: 28px;
+  width: 462px;
+  height: 1013px;
+  transform-origin: bottom right;
+  color: #ececec;
+  font-family: var(--f-text);
+  user-select: none;
+}
+.badge {
+  position: fixed;
+  right: 14px;
+  bottom: 10px;
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  transform-origin: bottom right;
+  color: #ececec;
+  font-family: var(--f-text);
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.7);
+  user-select: none;
+}
+.badge b {
+  font-family: var(--f-display);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.03em;
+}
+.badge small {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.badgeTalk {
+  color: #f2d40c;
+}
+
+.device {
+  position: relative;
+  width: 462px;
+  height: 1013px;
+  background: url('./radio.png') center / 100% 100% no-repeat;
+  filter: drop-shadow(10px 14px 0 rgba(0, 0, 0, 0.45));
+}
+
+.screen {
+  position: absolute;
+  left: 68px;
+  top: 321px;
+  width: 330px;
+  height: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 20px 14px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0a0b0c;
+  color: rgba(236, 236, 236, 0.45);
+}
+.screenTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 190px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.status i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #4a4a4c;
+}
+.screenOn .status {
+  color: #ececec;
+}
+.screenOn .status i {
+  background: #5fd068;
+}
+.frequency {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 10px;
+  padding-top: 8px;
+}
+.frequency b {
+  display: flex;
+  align-items: baseline;
+  font-family: var(--f-display);
+  font-size: 84px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: rgba(236, 236, 236, 0.75);
+}
+.screenOn .frequency b {
+  color: #ffffff;
+}
+.frequency u {
+  width: 4px;
+  height: 62px;
+  margin-left: 6px;
+  align-self: center;
+  background: var(--gold);
+  animation: blink 0.9s steps(1) infinite;
+}
+.frequency small {
+  color: var(--gold);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.screenFoot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 22px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.screenFoot span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.footTalk {
+  color: var(--gold);
+}
+.footError {
+  color: #ff6b57;
+}
+.wave {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+}
+.wave i {
+  width: 3px;
+  height: 18px;
+  background: currentColor;
+  transform: scaleY(0.25);
+  animation: wave 0.5s ease-in-out infinite alternate;
+}
+@keyframes wave {
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.controls {
+  position: absolute;
+  left: 76px;
+  top: 640px;
+  width: 312px;
+  display: grid;
+  gap: 16px;
+}
+.controls button {
+  height: 58px;
+  border: 0;
+  border-radius: 8px;
+  background: #2a2a2b;
+  color: #d9d9d9;
+  font-family: var(--f-display);
+  font-size: 26px;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.08),
+    0 5px 0 #050505;
+  transition:
+    transform 0.06s ease,
+    box-shadow 0.06s ease;
+}
+.controls button:hover:not(:disabled) {
+  background: #343435;
+  color: #ffffff;
+}
+.controls button:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.08),
+    0 1px 0 #050505;
+}
+.controls button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+.row button {
+  height: 48px;
+  font-family: var(--f-text);
+  font-size: 20px;
+  font-weight: 700;
+}
+.controls .connect {
+  height: 70px;
+  background: var(--gold);
+  color: #101010;
+  font-size: 32px;
+  box-shadow:
+    inset 0 3px 0 #ecd183,
+    0 5px 0 #6e5718;
+}
+.controls .connect:hover:not(:disabled) {
+  background: #e3c062;
+  color: #101010;
+}
+.controls .connect:active:not(:disabled) {
+  box-shadow:
+    inset 0 3px 0 #ecd183,
+    0 1px 0 #6e5718;
+}
