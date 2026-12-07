@@ -1,6 +1,6 @@
-local REPO = 'https://github.com/i-StarKK/match-point'
+local REPO = 'https://github.com/MoayedHQ/match-point'
 local MANIFEST =
-    GetConvar('mp_versions_url', 'https://raw.githubusercontent.com/i-StarKK/match-point/main/versions.json')
+    GetConvar('mp_versions_url', 'https://raw.githubusercontent.com/MoayedHQ/match-point/main/versions.json')
 local CACHE_MS = 10 * 60 * 1000
 
 local remote
