@@ -1,0 +1,27 @@
+{
+  "resources": {
+    "mp_admin": "1.0.0",
+    "mp_anticheat": "1.0.0",
+    "mp_appearance": "1.0.0",
+    "mp_arenas": "1.0.0",
+    "mp_base": "1.0.0",
+    "mp_chat": "1.0.0",
+    "mp_config": "1.0.0",
+    "mp_discord": "1.0.0",
+    "mp_hud": "1.1.0",
+    "mp_identity": "1.0.0",
+    "mp_inventory": "1.0.0",
+    "mp_jail": "1.0.0",
+    "mp_lib": "1.0.0",
+    "mp_lobbymap": "1.0.0",
+    "mp_menu": "1.0.0",
+    "mp_notify": "1.0.0",
+    "mp_punishments": "1.0.0",
+    "mp_radio": "1.0.0",
+    "mp_ranked": "1.0.0",
+    "mp_reports": "1.0.0",
+    "mp_shop": "1.0.0",
+    "mp_spawn": "1.0.0",
+    "mp_world": "1.0.0"
+  }
+}

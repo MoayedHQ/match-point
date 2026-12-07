@@ -7,7 +7,10 @@ author('Match Point')
 version('1.0.0')
 description('Match Point shared library')
 
-server_script('server/restarter.lua')
+server_scripts({
+    'server/restarter.lua',
+    'server/version.lua',
+})
 
 files({
     'shared/*.lua',
