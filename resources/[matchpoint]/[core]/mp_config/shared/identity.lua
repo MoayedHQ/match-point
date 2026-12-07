@@ -1,8 +1,8 @@
 MPConfig = MPConfig or {}
 
 MPConfig.Identity = {
-    PermanentIdStart = 1000,
-    CustomIdRange = { min = -9999, max = 999 },
+    PermanentIdStart = 500,
+    CustomIdRange = { min = -9999, max = 499 },
     AllowZero = false,
 
     Overhead = {

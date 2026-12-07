@@ -86,7 +86,7 @@ export function Players() {
             {results.length} result{results.length === 1 ? '' : 's'}
           </div>
           {results.length === 0 && <Empty text="No matching accounts" />}
-          <div className={styles.list}>
+          <div className={`${styles.list} ${styles.gridList}`}>
             {results.map((r) => (
               <button key={r.id} type="button" className={styles.listRow} onClick={() => ctx.openPlayer(r.id)}>
                 <span className={styles.idBadge}>{r.display_id ?? r.id}</span>
@@ -113,7 +113,7 @@ export function Players() {
             </div>
           )}
           {online && online.length === 0 && <Empty text="No players online" />}
-          <div className={styles.list}>
+          <div className={`${styles.list} ${styles.gridList}`}>
             {online?.map((r) => (
               <button key={r.src} type="button" className={styles.listRow} onClick={() => ctx.openPlayer(r.accountId)}>
                 <span className={styles.idBadge}>{r.label}</span>

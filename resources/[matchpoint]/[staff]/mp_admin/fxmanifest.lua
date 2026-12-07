@@ -4,7 +4,7 @@ lua54('yes')
 
 name('mp_admin')
 author('Match Point')
-version('1.0.0')
+version('1.1.0')
 description('Match Point administration panel and staff actions')
 
 dependencies({

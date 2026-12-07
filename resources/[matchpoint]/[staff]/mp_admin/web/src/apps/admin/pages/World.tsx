@@ -124,6 +124,10 @@ export function World() {
           </button>
         }
       >
+        <div className={styles.clock}>
+          <b>{clock(minutes)}</b>
+          <span>{world.freeze ? 'Time is frozen' : 'Time is running'}</span>
+        </div>
         <div className={styles.chipRow}>
           {PRESETS.map((p) => (
             <button
@@ -141,7 +145,7 @@ export function World() {
       </Card>
 
       <Card title="Weather" icon="cloudSun">
-        <div className={styles.toolGrid}>
+        <div className={`${styles.toolGrid} ${styles.weatherGrid}`}>
           {world.types.map((type) => {
             const meta = WEATHER[type] ?? { label: type, icon: 'cloud' as IconName };
             const active = world.weather === type;

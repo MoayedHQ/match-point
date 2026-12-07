@@ -139,3 +139,61 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+.list.list {
+  gap: 6px;
+}
+.rank.rank {
+  position: relative;
+  height: 52px;
+  padding: 0 14px 0 18px;
+  overflow: hidden;
+  border: 1px solid rgba(236, 236, 236, 0.08);
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(30, 30, 30, 0.72), rgba(16, 16, 16, 0.72));
+  transition:
+    border-color 0.2s ease,
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.rank.rank:hover {
+  border-color: rgba(236, 236, 236, 0.2);
+  transform: translateX(3px);
+}
+.rank.rank i {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 4px;
+  height: auto;
+  border-radius: 0 4px 4px 0;
+}
+.rank.rank span {
+  font-family: var(--f-display);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.rank.rank small {
+  color: transparent;
+  font-family: var(--f-display);
+  font-size: 26px;
+  -webkit-text-stroke: 1px rgba(236, 236, 236, 0.22);
+}
+.rank.on,
+.rank.on:hover {
+  border-color: #f2d40c;
+  background: linear-gradient(90deg, rgba(242, 212, 12, 0.16), rgba(16, 16, 16, 0.72));
+}
+.rank.on small {
+  -webkit-text-stroke-color: #f2d40c;
+}
+.member.member {
+  margin-bottom: 4px;
+  padding: 8px 10px;
+  border: 1px solid rgba(236, 236, 236, 0.06);
+  border-radius: 10px;
+  background: rgba(236, 236, 236, 0.03);
+}

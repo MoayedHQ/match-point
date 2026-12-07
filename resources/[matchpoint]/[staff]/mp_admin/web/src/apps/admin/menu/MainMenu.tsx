@@ -25,7 +25,7 @@ const VEHICLE_SHORTCUTS: Record<string, string[]> = {
   heli: ['buzzard2', 'volatus'],
   boat: ['dinghy', 'toro2'],
 };
-const HINT_MS = 7000;
+const COLUMNS = 4;
 
 export function MainMenu({
   initialMode,
@@ -40,7 +40,6 @@ export function MainMenu({
   const [row, setRow] = useState(0);
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<Mode>(initialMode);
-  const [hint, setHint] = useState(false);
   const busy = useRef(false);
   const list = useRef<HTMLUListElement>(null);
 
@@ -289,8 +288,7 @@ export function MainMenu({
 
   const optionOf = (item: Item) => item.options[picked[item.title] ?? 0];
   const allowed = (option: Option) => !option.permission || ctx.can(option.permission);
-  const activate = (item: Item) => {
-    const option = optionOf(item);
+  const runOption = (option: Option) => {
     if (!allowed(option)) {
       playSound('error');
       ctx.toast('You do not have this permission.', 'error');
@@ -299,23 +297,30 @@ export function MainMenu({
     playSound('select');
     option.run();
   };
+  const move = (step: number) => {
+    setRow((value) => (value + step + items.length) % items.length);
+    playSound('navigate');
+  };
 
   useEffect(() => {
     if (blocked) return undefined;
     const onKey = (event: KeyboardEvent) => {
       const item = items[row];
-      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        setRow((value) => (value + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length);
-        playSound('navigate');
-      } else if ((event.key === 'ArrowRight' || event.key === 'ArrowLeft') && !item.single) {
-        const step = event.key === 'ArrowRight' ? 1 : -1;
-        setPicked((value) => ({
-          ...value,
-          [item.title]: ((value[item.title] ?? 0) + step + item.options.length) % item.options.length,
-        }));
-        playSound('navigate');
+      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+        move(event.key === 'ArrowRight' ? 1 : -1);
+      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        if (item.single) {
+          move(step * COLUMNS);
+        } else {
+          setPicked((value) => ({
+            ...value,
+            [item.title]: ((value[item.title] ?? 0) + step + item.options.length) % item.options.length,
+          }));
+          playSound('navigate');
+        }
       } else if (event.key === 'Enter') {
-        if (!event.repeat) activate(item);
+        if (!event.repeat) runOption(optionOf(item));
       } else return;
       event.preventDefault();
     };
@@ -323,59 +328,59 @@ export function MainMenu({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const label = optionOf(items[row]).label;
-  useEffect(() => {
-    setHint(true);
-    const timer = window.setTimeout(() => setHint(false), HINT_MS);
-    return () => window.clearTimeout(timer);
-  }, [label]);
   useEffect(() => {
     list.current?.children[row]?.scrollIntoView({ block: 'nearest' });
   }, [row]);
 
   return (
-    <>
-      <ul ref={list} className={styles.items}>
-        {items.map((item, index) => {
-          const option = optionOf(item);
-          const on = item.title === 'Player Mode' && mode !== 'normal';
-          return (
-            <li key={item.title}>
-              <button
-                type="button"
-                tabIndex={-1}
-                className={`${styles.item} ${index === row ? styles.selected : ''} ${allowed(option) ? '' : styles.locked}`}
-                onClick={() => {
-                  setRow(index);
-                  activate(item);
-                }}
-              >
-                <span className={styles.itemIcon}>
-                  <Icon name={option.icon} size={22} />
-                </span>
-                <span className={styles.itemText}>
-                  {item.title}
-                  {!item.single && (
-                    <>
-                      : <em>{option.name}</em>
-                    </>
-                  )}
-                </span>
-                {on && <i className={styles.active} title="A player mode is active" />}
-                {!item.single && (
-                  <span className={styles.arrows}>
-                    <Icon name="chevronLeft" size={14} />
+    <ul ref={list} className={styles.qGrid}>
+      {items.map((item, index) => {
+        const current = optionOf(item);
+        const on = item.title === 'Player Mode' && mode !== 'normal';
+        return (
+          <li
+            key={item.title}
+            className={`${styles.qCard} ${index === row ? styles.qCardOn : ''}`}
+            style={{ animationDelay: `${60 + index * 45}ms` }}
+            onMouseEnter={() => setRow(index)}
+          >
+            <div className={styles.qTop}>
+              <span className={styles.qIcon}>
+                <Icon name={current.icon} size={24} />
+              </span>
+              {on && <em className={styles.qBadge}>Active</em>}
+              <span className={styles.qNum}>{String(index + 1).padStart(2, '0')}</span>
+            </div>
+            <h3 className={styles.qTitle}>{item.title}</h3>
+            <p className={styles.qDesc}>{current.label}</p>
+            <div className={styles.qOpts}>
+              {item.options.map((option, i) => {
+                const picking = !item.single && option === current;
+                return (
+                  <button
+                    key={option.name || item.title}
+                    type="button"
+                    tabIndex={-1}
+                    className={`${styles.qOpt} ${picking ? styles.qOptOn : ''} ${item.single ? styles.qRun : ''} ${allowed(option) ? '' : styles.qLocked}`}
+                    onMouseEnter={() => {
+                      if (!item.single) setPicked((value) => ({ ...value, [item.title]: i }));
+                    }}
+                    onClick={() => {
+                      setRow(index);
+                      if (!item.single) setPicked((value) => ({ ...value, [item.title]: i }));
+                      runOption(option);
+                    }}
+                  >
+                    <Icon name={allowed(option) ? option.icon : 'lock'} size={16} />
+                    <span>{item.single ? 'Run' : option.name}</span>
                     <Icon name="chevronRight" size={14} />
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-      <div className={styles.hint} style={{ opacity: hint && !blocked ? 1 : 0 }}>
-        {label}
-      </div>
-    </>
+                  </button>
+                );
+              })}
+            </div>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

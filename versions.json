@@ -1,12 +1,12 @@
 {
   "resources": {
-    "mp_admin": "1.0.0",
+    "mp_admin": "1.1.0",
     "mp_anticheat": "1.0.0",
     "mp_appearance": "1.0.0",
     "mp_arenas": "1.0.0",
     "mp_base": "1.0.0",
     "mp_chat": "1.0.0",
-    "mp_config": "1.0.0",
+    "mp_config": "1.0.1",
     "mp_discord": "1.0.0",
     "mp_hud": "1.1.0",
     "mp_identity": "1.0.0",

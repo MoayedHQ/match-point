@@ -58,8 +58,29 @@ const UNITS: Record<string, { label: string; suffix: string; factor: number }> =
   weeks: { label: 'weeks', suffix: 'w', factor: 1 },
   months: { label: 'months', suffix: 'd', factor: 30 },
 };
-const REVOKE: Record<string, string> = { ban: 'player.unban', warn: 'player.warn', jail: 'player.jail' };
-const VERBS: Record<string, string> = { ban: 'BANNED', warn: 'WARNED', kick: 'KICKED', jail: 'JAILED' };
+const REVOKE: Record<string, string> = {
+  ban: 'player.unban',
+  warn: 'player.warn',
+  jail: 'player.jail',
+};
+const ACTION_ICONS: Record<string, IconName> = {
+  DM: 'send',
+  Kick: 'logout',
+  Heal: 'heart',
+  'Go to': 'pin',
+  Bring: 'hand',
+  Spectate: 'eye',
+  'Toggle Freeze': 'snow',
+  'Make Drunk': 'cup',
+  'Set Fire': 'bolt',
+  'Wild attack': 'skull',
+};
+const VERBS: Record<string, string> = {
+  ban: 'BANNED',
+  warn: 'WARNED',
+  kick: 'KICKED',
+  jail: 'JAILED',
+};
 
 export function PlayerModal({
   accountId,
@@ -136,6 +157,7 @@ export function PlayerModal({
       disabled={!ctx.can(permission) || !data?.online}
       onClick={onClick}
     >
+      <Icon name={ACTION_ICONS[label] ?? 'bolt'} size={16} />
       {label}
     </button>
   );
@@ -196,130 +218,147 @@ export function PlayerModal({
     if (tab === 'actions') {
       return (
         <>
-          <h3>Player Actions</h3>
-          <h4>Moderation</h4>
-          <div className={styles.buttonRow}>
-            {button('DM', 'player.message', () =>
-              ask('Direct Message', 'What is the reason for direct messaging this player?', (text) => {
-                menu('message', { text }, 'Your DM has been sent!');
-              }),
-            )}
-            <button
-              type="button"
-              className={styles.outlined}
-              disabled={!ctx.can('player.warn')}
-              onClick={() =>
-                ask('Warn', 'What is the reason for direct warning this player?', async (text) => {
-                  if (await act('warn', { reason: text }, 'Player warned!')) load();
-                })
-              }
-            >
-              Warn
-            </button>
-            {button('Kick', 'player.kick', () =>
-              ask('Kick', 'What is the reason for kicking this player?', async (text) => {
-                if (await act('kick', { reason: text }, 'Player kicked!')) onClose();
-              }),
-            )}
-          </div>
-          <h4>Interaction</h4>
-          <div className={styles.buttonRow}>
-            {button('Heal', 'player.heal', () => {
-              act('heal', {}, 'Healing player');
-            })}
-            {button('Go to', 'player.teleport', async () => {
-              if (await act('goto', {}, 'Teleporting to player')) onHide();
-            })}
-            {button('Bring', 'player.bring', async () => {
-              if (await act('bring', {}, 'Summoning player')) onHide();
-            })}
-            {button('Spectate', 'player.spectate', async () => {
-              if (await act('spectate', {}, 'Spectating player')) onHide();
-            })}
-            {button('Toggle Freeze', 'player.freeze', async () => {
-              const next = !data.frozen;
-              if (
-                await act(
-                  'freeze',
-                  { frozen: next },
-                  next ? 'You have frozen the player!' : 'You have unfrozen the player!',
-                )
-              )
-                setData({ ...data, frozen: next });
-            })}
-          </div>
-          <h4>Troll</h4>
-          <div className={styles.buttonRow}>
-            {button('Make Drunk', 'player.troll', () => {
-              menu('drunk', {}, 'Command sent!');
-            })}
-            {button('Set Fire', 'player.troll', () => {
-              menu('fire', {}, 'Command sent!');
-            })}
-            {button('Wild attack', 'player.troll', () => {
-              menu('wildAttack', {}, 'Command sent!');
-            })}
-          </div>
-          {ranks.length > 0 && (
-            <>
-              <h4>
-                Rank <RankBadge name={data.rank} />
-              </h4>
+          <div className={styles.aGrid}>
+            <section className={styles.aCard}>
+              <h4>Moderation</h4>
               <div className={styles.buttonRow}>
-                <select
-                  className={styles.rankSelect}
-                  value={rank}
-                  aria-label="Rank"
-                  onChange={(e) => setRank(e.target.value)}
-                >
-                  <option value="">No rank</option>
-                  {ranks.map((r) => (
-                    <option key={r.name} value={r.name}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
-                {rank && (
-                  <input
-                    className={styles.rankDays}
-                    inputMode="numeric"
-                    placeholder="Days (empty: forever)"
-                    aria-label="Days"
-                    value={rankDays}
-                    onChange={(e) => setRankDays(e.target.value)}
-                  />
+                {button('DM', 'player.message', () =>
+                  ask('Direct Message', 'What is the reason for direct messaging this player?', (text) => {
+                    menu('message', { text }, 'Your DM has been sent!');
+                  }),
                 )}
                 <button
                   type="button"
                   className={styles.outlined}
-                  disabled={rank === (data.assignedRank ?? '') && rankDays === ''}
-                  onClick={async () => {
-                    const days = rankDays.trim();
-                    if (rank && days !== '' && !(/^\d{1,4}$/.test(days) && Number(days) >= 1 && Number(days) <= 3650)) {
-                      ctx.toast('Days must be between 1 and 3650.', 'error');
-                      return;
-                    }
-                    const body = {
-                      account: accountId,
-                      name: rank || undefined,
-                      days: rank && days ? Number(days) : undefined,
-                    };
-                    if (await guard(() => api('rankAssign', body), rank ? 'Rank given!' : 'Rank removed!')) {
-                      setRankDays('');
-                      load();
-                    }
-                  }}
+                  disabled={!ctx.can('player.warn')}
+                  onClick={() =>
+                    ask('Warn', 'What is the reason for direct warning this player?', async (text) => {
+                      if (await act('warn', { reason: text }, 'Player warned!')) load();
+                    })
+                  }
                 >
-                  {rank ? 'Give rank' : 'Remove rank'}
+                  <Icon name="alert" size={16} />
+                  Warn
+                </button>
+                {button('Kick', 'player.kick', () =>
+                  ask('Kick', 'What is the reason for kicking this player?', async (text) => {
+                    if (await act('kick', { reason: text }, 'Player kicked!')) onClose();
+                  }),
+                )}
+              </div>
+            </section>
+            <section className={styles.aCard}>
+              <h4>Interaction</h4>
+              <div className={styles.buttonRow}>
+                {button('Heal', 'player.heal', () => {
+                  act('heal', {}, 'Healing player');
+                })}
+                {button('Go to', 'player.teleport', async () => {
+                  if (await act('goto', {}, 'Teleporting to player')) onHide();
+                })}
+                {button('Bring', 'player.bring', async () => {
+                  if (await act('bring', {}, 'Summoning player')) onHide();
+                })}
+                {button('Spectate', 'player.spectate', async () => {
+                  if (await act('spectate', {}, 'Spectating player')) onHide();
+                })}
+                {button('Toggle Freeze', 'player.freeze', async () => {
+                  const next = !data.frozen;
+                  if (
+                    await act(
+                      'freeze',
+                      { frozen: next },
+                      next ? 'You have frozen the player!' : 'You have unfrozen the player!',
+                    )
+                  )
+                    setData({ ...data, frozen: next });
+                })}
+              </div>
+            </section>
+            <section className={styles.aCard}>
+              <h4>Troll</h4>
+              <div className={styles.buttonRow}>
+                {button('Make Drunk', 'player.troll', () => {
+                  menu('drunk', {}, 'Command sent!');
+                })}
+                {button('Set Fire', 'player.troll', () => {
+                  menu('fire', {}, 'Command sent!');
+                })}
+                {button('Wild attack', 'player.troll', () => {
+                  menu('wildAttack', {}, 'Command sent!');
+                })}
+              </div>
+            </section>
+            {ranks.length > 0 && (
+              <>
+                <section className={styles.aCard}>
+                  <h4>
+                    Rank <RankBadge name={data.rank} />
+                  </h4>
+                  <div className={styles.buttonRow}>
+                    <select
+                      className={styles.rankSelect}
+                      value={rank}
+                      aria-label="Rank"
+                      onChange={(e) => setRank(e.target.value)}
+                    >
+                      <option value="">No rank</option>
+                      {ranks.map((r) => (
+                        <option key={r.name} value={r.name}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                    {rank && (
+                      <input
+                        className={styles.rankDays}
+                        inputMode="numeric"
+                        placeholder="Days (empty: forever)"
+                        aria-label="Days"
+                        value={rankDays}
+                        onChange={(e) => setRankDays(e.target.value)}
+                      />
+                    )}
+                    <button
+                      type="button"
+                      className={styles.outlined}
+                      disabled={rank === (data.assignedRank ?? '') && rankDays === ''}
+                      onClick={async () => {
+                        const days = rankDays.trim();
+                        if (
+                          rank &&
+                          days !== '' &&
+                          !(/^\d{1,4}$/.test(days) && Number(days) >= 1 && Number(days) <= 3650)
+                        ) {
+                          ctx.toast('Days must be between 1 and 3650.', 'error');
+                          return;
+                        }
+                        const body = {
+                          account: accountId,
+                          name: rank || undefined,
+                          days: rank && days ? Number(days) : undefined,
+                        };
+                        if (await guard(() => api('rankAssign', body), rank ? 'Rank given!' : 'Rank removed!')) {
+                          setRankDays('');
+                          load();
+                        }
+                      }}
+                    >
+                      {rank ? 'Give rank' : 'Remove rank'}
+                    </button>
+                  </div>
+                </section>
+              </>
+            )}
+            <section className={styles.aCard}>
+              <h4>Match Point</h4>
+              <div className={styles.buttonRow}>
+                <button type="button" className={styles.outlined} onClick={onFullProfile}>
+                  <Icon name="idCard" size={16} />
+                  Jail, inventory, stats, combat
                 </button>
               </div>
-            </>
-          )}
-          <h4>Match Point</h4>
-          <div className={styles.buttonRow}>
-            <button type="button" className={styles.outlined} onClick={onFullProfile}>
-              Jail, inventory, stats, combat
-            </button>
+            </section>
           </div>
         </>
       );
@@ -513,30 +552,72 @@ export function PlayerModal({
       }}
     >
       <div className={styles.modal} role="dialog" aria-label="Player">
-        <header>
-          <h2>
-            [{data?.src ?? (data ? 'OFF' : '..')}] {data?.name ?? ''}
-          </h2>
-          <button type="button" title="Close" onClick={onClose}>
-            <Icon name="x" size={24} />
+        <aside className={styles.mSide}>
+          <span className={styles.mId}>{data?.src != null ? String(data.src).padStart(2, '0') : '--'}</span>
+          <span className={styles.mAvatar}>{(data?.name?.trim()[0] ?? '?').toUpperCase()}</span>
+          <h2>{data?.name ?? ''}</h2>
+          <div className={styles.mTags}>
+            <em className={data?.online ? styles.mOn : ''}>
+              {data ? (data.online ? 'Online' : 'Offline') : 'Loading'}
+            </em>
+            {data && <RankBadge name={data.rank} />}
+          </div>
+          {data && (
+            <dl className={styles.mStats}>
+              <div>
+                <dt>Account</dt>
+                <dd>#{data.accountId}</dd>
+              </div>
+              <div>
+                <dt>Session</dt>
+                <dd>{data.online ? fmtDuration(data.sessionSeconds) : '--'}</dd>
+              </div>
+              <div>
+                <dt>Play time</dt>
+                <dd>{fmtDuration(Number(data.playtime) + data.sessionSeconds)}</dd>
+              </div>
+              <div>
+                <dt>Joined</dt>
+                <dd>{fmtDate(data.createdAt)}</dd>
+              </div>
+              <div>
+                <dt>Bans</dt>
+                <dd>{data.punishments.filter((p) => p.type === 'ban').length}</dd>
+              </div>
+              <div>
+                <dt>Warns</dt>
+                <dd>{data.punishments.filter((p) => p.type === 'warn').length}</dd>
+              </div>
+            </dl>
+          )}
+          <button type="button" className={styles.mFull} disabled={!data} onClick={onFullProfile}>
+            Full profile
+            <Icon name="chevronRight" size={14} />
           </button>
-        </header>
-        <div className={styles.modalBody}>
-          <nav>
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                disabled={t.id === 'ban' && !ctx.can('player.ban')}
-                className={`${tab === t.id ? styles.tabOn : ''} ${t.id === 'ban' ? styles.tabBan : ''}`}
-                onClick={() => setTab(t.id)}
-              >
-                <Icon name={t.icon} size={22} />
-                {t.label}
-              </button>
-            ))}
-          </nav>
-          <div className={styles.tabContent}>{body()}</div>
+        </aside>
+        <div className={styles.mMain}>
+          <header>
+            <nav>
+              {TABS.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  disabled={t.id === 'ban' && !ctx.can('player.ban')}
+                  className={`${tab === t.id ? styles.tabOn : ''} ${t.id === 'ban' ? styles.tabBan : ''}`}
+                  onClick={() => setTab(t.id)}
+                >
+                  <Icon name={t.icon} size={16} />
+                  {t.label}
+                </button>
+              ))}
+            </nav>
+            <button type="button" className={styles.mClose} title="Close" onClick={onClose}>
+              <Icon name="x" size={16} />
+            </button>
+          </header>
+          <div key={tab} className={styles.tabContent}>
+            {body()}
+          </div>
         </div>
       </div>
     </div>

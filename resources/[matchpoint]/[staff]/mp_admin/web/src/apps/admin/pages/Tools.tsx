@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Icon, type IconName } from '../../../components/Icon';
 import { playSound } from '../../../core/audio';
-import { api, Card, useAdmin } from '../shared';
-import styles from '../admin.module.css';
+import { api, useAdmin } from '../shared';
+import menu from '../menu/menu.module.css';
 
 const TOOLS: { id: string; label: string; description: string; icon: IconName; permission: string }[] = [
   {
@@ -66,38 +66,51 @@ export function Tools() {
     if (result.data?.message) ctx.toast(result.data.message, 'success');
   };
 
+  const tools = TOOLS.filter((t) => ctx.can(t.permission));
+
   return (
-    <div className={styles.page}>
-      <header className={styles.pageHead}>
-        <div>
-          <div className="eyebrow">Testing and moderation helpers</div>
-          <h1 className={styles.pageTitle}>Self tools</h1>
-        </div>
-      </header>
-      <div className={styles.toolGrid}>
-        {TOOLS.filter((t) => ctx.can(t.permission)).map((t) => (
-          <button key={t.id} type="button" className={styles.tool} onClick={() => run(t.id)}>
-            <span className={styles.toolIcon}>
-              <Icon name={t.icon} size={18} />
+    <ul className={`${menu.qGrid} ${menu.qFill}`}>
+      {tools.map((t, index) => (
+        <li key={t.id} className={`${menu.qCard} ${menu.qHover}`} style={{ animationDelay: `${60 + index * 45}ms` }}>
+          <div className={menu.qTop}>
+            <span className={menu.qIcon}>
+              <Icon name={t.icon} size={24} />
             </span>
-            <span className={styles.toolLabel}>{t.label}</span>
-            <span className={styles.toolDesc}>{t.description}</span>
-          </button>
-        ))}
-      </div>
-      {coords && (
-        <Card title="Coordinates" icon="target">
-          <input className="input mono" readOnly value={coords} onFocus={(e) => e.target.select()} />
-        </Card>
-      )}
+            <span className={menu.qNum}>{String(index + 1).padStart(2, '0')}</span>
+          </div>
+          <h3 className={menu.qTitle}>{t.label}</h3>
+          <p className={menu.qDesc}>{t.description}</p>
+          <div className={menu.qOpts}>
+            {t.id === 'coords' && coords && (
+              <input className="input mono" readOnly value={coords} onFocus={(e) => e.target.select()} />
+            )}
+            <button type="button" className={`${menu.qOpt} ${menu.qRun}`} onClick={() => run(t.id)}>
+              <Icon name={t.icon} size={16} />
+              <span>Run</span>
+              <Icon name="chevronRight" size={14} />
+            </button>
+          </div>
+        </li>
+      ))}
       {ctx.self && (
-        <Card title="My profile" icon="user">
-          <p className={styles.note}>Open your own profile to jail, freeze or manage your inventory for testing.</p>
-          <button type="button" className="btn btn-primary" onClick={() => ctx.openPlayer(ctx.self!)}>
-            <Icon name="user" size={14} /> Open my profile
-          </button>
-        </Card>
+        <li className={`${menu.qCard} ${menu.qHover}`} style={{ animationDelay: `${60 + tools.length * 45}ms` }}>
+          <div className={menu.qTop}>
+            <span className={menu.qIcon}>
+              <Icon name="user" size={24} />
+            </span>
+            <span className={menu.qNum}>{String(tools.length + 1).padStart(2, '0')}</span>
+          </div>
+          <h3 className={menu.qTitle}>My profile</h3>
+          <p className={menu.qDesc}>Jail, freeze or manage your own inventory for testing</p>
+          <div className={menu.qOpts}>
+            <button type="button" className={`${menu.qOpt} ${menu.qRun}`} onClick={() => ctx.openPlayer(ctx.self!)}>
+              <Icon name="user" size={16} />
+              <span>Open</span>
+              <Icon name="chevronRight" size={14} />
+            </button>
+          </div>
+        </li>
       )}
-    </div>
+    </ul>
   );
 }

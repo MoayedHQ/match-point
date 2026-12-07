@@ -141,32 +141,57 @@ export function PlayersPage({
           {players === null ? (error ? `Could not load players: ${error}` : 'Loading players') : 'No players found.'}
         </div>
       ) : (
-        <div className={styles.cards}>
-          {shown.map((p) => {
+        <div className={styles.pGrid}>
+          {shown.map((p, index) => {
             const vehicle = VEHICLES[p.vehicle] ?? DRIVING;
+            const health = Math.max(0, p.health);
             return (
-              <button key={p.src} type="button" className={styles.playerCard} onClick={() => onOpen(p.accountId)}>
-                <span className={styles.playerLine}>
-                  <i title={vehicle.label}>
-                    <Icon name={vehicle.icon} size={20} />
-                  </i>
-                  <span>{p.src}</span>
-                  <span>|</span>
-                  <strong>{p.name}</strong>
-                  {p.staff && (
-                    <i title="Admin">
-                      <Icon name="shield" size={16} />
-                    </i>
-                  )}
-                  {p.jailed && (
-                    <i title="Jailed">
-                      <Icon name="lock" size={16} />
-                    </i>
-                  )}
-                  <span>{distance(p.distance)}</span>
+              <button
+                key={p.src}
+                type="button"
+                className={styles.pCard}
+                style={{ animationDelay: `${Math.min(index, 16) * 30}ms` }}
+                onClick={() => onOpen(p.accountId)}
+              >
+                <span className={styles.pTop}>
+                  <span className={styles.pAvatar}>{(p.name.trim()[0] ?? '?').toUpperCase()}</span>
+                  <span className={styles.pFlags}>
+                    {p.staff && (
+                      <i title="Admin">
+                        <Icon name="shield" size={14} />
+                      </i>
+                    )}
+                    {p.jailed && (
+                      <i className={styles.pJail} title="Jailed">
+                        <Icon name="lock" size={14} />
+                      </i>
+                    )}
+                  </span>
+                  <span className={styles.pId}>{String(p.src).padStart(2, '0')}</span>
                 </span>
-                <span className={`${styles.health} ${tone(p.health)}`} title={`${Math.max(0, p.health)}% health`}>
-                  <b style={{ width: `${Math.max(0, p.health)}%` }} />
+                <strong className={styles.pName}>{p.name}</strong>
+                <span className={styles.pRank}>{p.rank ?? 'Player'}</span>
+                <span className={styles.pMeta}>
+                  <span>
+                    <Icon name={vehicle.icon} size={15} />
+                    {vehicle.label}
+                  </span>
+                  <span>
+                    <Icon name="pin" size={15} />
+                    {distance(p.distance)}
+                  </span>
+                </span>
+                <span className={styles.pHealth}>
+                  <span>
+                    Health<b>{p.health < 0 ? '??' : `${health}%`}</b>
+                  </span>
+                  <span className={`${styles.health} ${tone(p.health)}`}>
+                    <b style={{ width: `${health}%` }} />
+                  </span>
+                </span>
+                <span className={styles.pOpen}>
+                  Manage
+                  <Icon name="chevronRight" size={14} />
                 </span>
               </button>
             );

@@ -36,6 +36,7 @@ interface OpenPayload {
   maxPlayers?: number;
   mode?: 'noclip' | 'godmode' | 'superjump' | 'normal';
   target?: { accountId?: number; search?: string };
+  discord?: { name?: string; username?: string; avatar?: string } | null;
 }
 
 type Page =
@@ -51,15 +52,16 @@ type Page =
   | 'logs'
   | 'world'
   | 'tools';
-type Tab = 'main' | 'players' | 'panel';
+type View = 'quick' | 'online' | Page;
 
-const TABS: { id: Tab; label: string }[] = [
-  { id: 'main', label: 'Main' },
-  { id: 'players', label: 'Players' },
-  { id: 'panel', label: 'Panel' },
-];
-
-const NAV: { group: string; items: { id: Page; label: string; icon: IconName; permission?: string }[] }[] = [
+const NAV: { group: string; items: { id: View; label: string; icon: IconName; permission?: string }[] }[] = [
+  {
+    group: 'Control',
+    items: [
+      { id: 'quick', label: 'Quick actions', icon: 'bolt' },
+      { id: 'online', label: 'Online players', icon: 'idCard' },
+    ],
+  },
   { group: 'Monitoring', items: [{ id: 'overview', label: 'Dashboard', icon: 'dashboard' }] },
   {
     group: 'Players',
@@ -83,7 +85,9 @@ const NAV: { group: string; items: { id: Page; label: string; icon: IconName; pe
   },
 ];
 
-const TITLES: Record<Page, string> = {
+const TITLES: Record<View, string> = {
+  quick: 'Quick actions',
+  online: 'Online players',
   overview: 'Dashboard',
   reports: 'Reports',
   players: 'All players',
@@ -102,10 +106,9 @@ const isTyping = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeE
 
 export function AdminApp({ payload }: { payload: unknown }) {
   const open = payload as OpenPayload;
-  const [tab, setTab] = useState<Tab>(open.target?.search ? 'players' : 'main');
+  const [view, setView] = useState<View>(open.target?.search ? 'online' : 'quick');
   const [modal, setModal] = useState<number | null>(open.target?.accountId ?? null);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
-  const [page, setPage] = useState<Page>('overview');
   const [glide, setGlide] = useState<{ y: number; h: number } | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const [playerId, setPlayerId] = useState<number | null>(null);
@@ -114,9 +117,8 @@ export function AdminApp({ payload }: { payload: unknown }) {
 
   const showFile = (accountId: number) => {
     setPlayerId(accountId);
-    setPage('player');
+    setView('player');
     setModal(null);
-    setTab('panel');
   };
 
   const ctx = useMemo<AdminContext>(() => {
@@ -156,10 +158,21 @@ export function AdminApp({ payload }: { payload: unknown }) {
     });
   }, []);
 
-  const needsInput = tab !== 'main' || modal !== null || prompt !== null || element !== null;
+  const groups = useMemo(
+    () =>
+      NAV.map((section) => ({
+        group: section.group,
+        items: section.items.filter((n) => !n.permission || ctx.can(n.permission)),
+      })).filter((section) => section.items.length > 0),
+    [ctx],
+  );
+  const order = useMemo(() => groups.flatMap((section) => section.items.map((n) => n.id)), [groups]);
+  const current: View = view === 'player' ? 'players' : view;
+  const layered = modal !== null || prompt !== null || element !== null;
+
   useEffect(() => {
-    call('admin', 'focus', { input: needsInput });
-  }, [needsInput]);
+    call('admin', 'focus', { input: true });
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -169,145 +182,146 @@ export function AdminApp({ payload }: { payload: unknown }) {
         if (prompt) setPrompt(null);
         else if (modal !== null) setModal(null);
         else call('admin', 'close');
-      } else if (e.key === 'Tab' && !element && !prompt && modal === null) {
+      } else if (e.key === 'Tab' && !layered) {
         e.preventDefault();
-        if (e.repeat) return;
+        if (e.repeat || order.length === 0) return;
         playSound('navigate');
-        setTab((value) => TABS[(TABS.findIndex((t) => t.id === value) + 1) % TABS.length].id);
+        const step = e.shiftKey ? -1 : 1;
+        setView(order[(Math.max(0, order.indexOf(current)) + step + order.length) % order.length]);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [prompt, modal, element]);
+  }, [prompt, modal, element, layered, order, current]);
 
   useLayoutEffect(() => {
-    const active = navRef.current?.querySelector<HTMLElement>(`.${styles.navActive}`);
+    const active = navRef.current?.querySelector<HTMLElement>(`.${menu.railOn}`);
     setGlide(active ? { y: active.offsetTop, h: active.offsetHeight } : null);
-  }, [page, tab]);
+  }, [current, groups]);
 
+  const section = groups.find((g) => g.items.some((n) => n.id === current))?.group ?? 'Players';
+  const number = String(order.indexOf(current) + 1).padStart(2, '0');
   const rankLabel = ctx.ranks.find((r) => r.name === ctx.rank)?.label ?? ctx.rank ?? 'Staff';
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className={menu.root}>
-        <header className={menu.bar}>
-          <div className={menu.brand}>
-            <span className={menu.mark}>
-              <Icon name="shield" size={20} />
-            </span>
-            <div>
-              <div className={menu.logo}>
-                Match<b>Point</b>
+      <div className={`${menu.root} ${menu.scene}`}>
+        <div className={menu.win}>
+          <i className={menu.sweep} />
+
+          <aside className={menu.rail}>
+            <div className={menu.railBrand}>
+              <span className={menu.railMark}>
+                <Icon name="shield" size={20} />
+              </span>
+              <div>
+                <strong>
+                  Match<b>Point</b>
+                </strong>
+                <small>Staff panel</small>
               </div>
-              <p className={menu.who}>Staff panel</p>
             </div>
-          </div>
-          <div className={menu.pages} role="tablist">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === t.id}
-                className={tab === t.id ? menu.pageOn : ''}
-                onClick={() => {
-                  playSound('navigate');
-                  setTab(t.id);
-                }}
-              >
-                {t.label}
-                {t.id === 'panel' && reportCount > 0 && <em title="Open reports">{reportCount}</em>}
+
+            <nav ref={navRef} className={menu.railNav}>
+              {glide && (
+                <i className={menu.railGlider} style={{ height: glide.h, transform: `translateY(${glide.y}px)` }} />
+              )}
+              {groups.map((g) => (
+                <div key={g.group} className={menu.railGroup}>
+                  <h3>{g.group}</h3>
+                  {g.items.map((n) => (
+                    <button
+                      key={n.id}
+                      type="button"
+                      className={`${menu.railItem} ${current === n.id ? menu.railOn : ''}`}
+                      style={{ animationDelay: `${80 + order.indexOf(n.id) * 28}ms` }}
+                      onClick={() => {
+                        if (view === n.id) return;
+                        playSound('navigate');
+                        setView(n.id);
+                      }}
+                    >
+                      <span className={menu.railIcon}>
+                        <Icon name={n.icon} size={16} />
+                      </span>
+                      <span className={menu.railLabel}>{n.label}</span>
+                      {n.id === 'reports' && reportCount > 0 ? (
+                        <em title="Open reports">{reportCount}</em>
+                      ) : (
+                        <small>{String(order.indexOf(n.id) + 1).padStart(2, '0')}</small>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              ))}
+            </nav>
+
+            <div className={menu.railUser}>
+              <span className={menu.railAvatar}>
+                {open.discord?.avatar ? <img src={open.discord.avatar} alt="" /> : <Icon name="user" size={16} />}
+              </span>
+              <div>
+                <strong>{open.discord?.name ?? (ctx.self ? `Account #${ctx.self}` : 'Staff')}</strong>
+                <small>{open.discord?.username ? `@${open.discord.username}` : 'Discord not linked'}</small>
+              </div>
+              <em>{rankLabel}</em>
+            </div>
+          </aside>
+
+          <section className={menu.stage}>
+            <header className={menu.stageHead}>
+              <span key={`n-${current}`} className={menu.stageNumber}>
+                {number}
+              </span>
+              <div key={`t-${view}`} className={menu.stageTitle}>
+                <small>{section}</small>
+                <h1>{TITLES[view]}</h1>
+              </div>
+              <span className={menu.stageKeys}>
+                <kbd>TAB</kbd> Next <kbd>ESC</kbd> Close
+              </span>
+              <button type="button" className={menu.stageClose} title="Close" onClick={() => call('admin', 'close')}>
+                <Icon name="x" size={16} />
               </button>
-            ))}
-          </div>
-          <div className={menu.chip}>
-            <small>{rankLabel}</small>
-            <b>{ctx.self ? `#${ctx.self}` : 'Staff'}</b>
-          </div>
-          <button type="button" className={menu.barClose} title="Close" onClick={() => call('admin', 'close')}>
-            <Icon name="x" size={16} />
-          </button>
-        </header>
+              <i key={`l-${view}`} className={menu.stageLine} />
+            </header>
 
-        {tab === 'main' && (
-          <div className={menu.side}>
-            <p className={menu.sideHead}>
-              Quick actions<span>Arrows to move · Enter to use</span>
-            </p>
-            <MainMenu initialMode={open.mode ?? 'normal'} prompt={setPrompt} blocked={needsInput} />
-          </div>
-        )}
-
-        {tab === 'players' && (
-          <PlayersPage maxPlayers={open.maxPlayers ?? 48} search={open.target?.search ?? ''} onOpen={setModal} />
-        )}
-
-        {tab === 'panel' && (
-          <div className={menu.panel}>
-            <div className={`${styles.shell} ${menu.shell}`}>
-              <aside className={styles.sidebar}>
-                <nav ref={navRef} className={styles.nav}>
-                  {glide && (
-                    <i
-                      className={styles.navGlider}
-                      style={{ height: glide.h, transform: `translateY(${glide.y}px)` }}
-                    />
-                  )}
-                  {NAV.map((section) => {
-                    const items = section.items.filter((n) => !n.permission || ctx.can(n.permission));
-                    if (items.length === 0) return null;
-                    return (
-                      <div key={section.group} className={styles.navGroup}>
-                        <h3>{section.group}</h3>
-                        {items.map((n) => (
-                          <button
-                            key={n.id}
-                            type="button"
-                            className={`${styles.navItem} ${page === n.id || (n.id === 'players' && page === 'player') ? styles.navActive : ''}`}
-                            onClick={() => {
-                              playSound('navigate');
-                              setPage(n.id);
-                            }}
-                          >
-                            <Icon name={n.icon} size={16} />
-                            <span>{n.label}</span>
-                            {n.id === 'reports' && reportCount > 0 && (
-                              <em className={styles.navCount}>{reportCount}</em>
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    );
-                  })}
-                </nav>
-              </aside>
-              <div className={styles.frame}>
-                <header className={styles.top}>
-                  <h1 className={styles.topTitle}>{TITLES[page]}</h1>
-                  <button type="button" className={styles.close} title="Close" onClick={() => call('admin', 'close')}>
-                    <Icon name="x" size={16} />
-                  </button>
-                </header>
-                <main key={page} className={styles.main}>
-                  {page === 'overview' && <Overview />}
-                  {page === 'reports' && <Reports />}
-                  {page === 'players' && <Players />}
-                  {page === 'player' && playerId !== null && (
-                    <PlayerPage accountId={playerId} onBack={() => setPage('players')} />
-                  )}
-                  {page === 'matches' && <Matches />}
-                  {page === 'queue' && <Queue />}
-                  {page === 'radio' && <Radio />}
-                  {page === 'punishments' && <Punishments />}
-                  {page === 'logs' && <Logs />}
-                  {page === 'world' && <World />}
-                  {page === 'tools' && <Tools />}
-                  {page === 'ranks' && <Ranks />}
-                </main>
-              </div>
+            <div key={view} className={menu.stageBody}>
+              {view === 'quick' && (
+                <div className={menu.quick}>
+                  <MainMenu initialMode={open.mode ?? 'normal'} prompt={setPrompt} blocked={layered} />
+                </div>
+              )}
+              {view === 'online' && (
+                <PlayersPage maxPlayers={open.maxPlayers ?? 48} search={open.target?.search ?? ''} onOpen={setModal} />
+              )}
+              {view !== 'quick' && view !== 'online' && (
+                <div className={menu.panel}>
+                  <div className={`${styles.shell} ${menu.shell}`}>
+                    <div className={styles.frame}>
+                      <main className={styles.main}>
+                        {view === 'overview' && <Overview />}
+                        {view === 'reports' && <Reports />}
+                        {view === 'players' && <Players />}
+                        {view === 'player' && playerId !== null && (
+                          <PlayerPage accountId={playerId} onBack={() => setView('players')} />
+                        )}
+                        {view === 'matches' && <Matches />}
+                        {view === 'queue' && <Queue />}
+                        {view === 'radio' && <Radio />}
+                        {view === 'punishments' && <Punishments />}
+                        {view === 'logs' && <Logs />}
+                        {view === 'world' && <World />}
+                        {view === 'tools' && <Tools />}
+                        {view === 'ranks' && <Ranks />}
+                      </main>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          </section>
+        </div>
 
         {modal !== null && (
           <PlayerModal

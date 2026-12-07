@@ -490,9 +490,7 @@ export function PlayerPage({ accountId, onBack }: { accountId: number; onBack: (
       </button>
 
       <section className={styles.hero}>
-        <div className={styles.heroAvatar}>
-          <Icon name="user" size={30} />
-        </div>
+        <div className={styles.heroAvatar}>{(p.name.trim()[0] ?? '?').toUpperCase()}</div>
         <div className={styles.heroMain}>
           <div className={styles.heroName}>
             {p.name}

@@ -581,6 +581,33 @@ local function runAction(actor, name, accountId, params)
     return ok == true, err
 end
 
+local function discordCard(src)
+    if GetResourceState('mp_discord') ~= 'started' then
+        return nil
+    end
+    local discordId
+    for _, identifier in ipairs(base:GetIdentifiers(src) or {}) do
+        discordId = tostring(identifier):match('^discord:(%d+)$')
+        if discordId then
+            break
+        end
+    end
+    if not discordId then
+        return nil
+    end
+    local ok, profile = pcall(function()
+        return exports.mp_discord:GetMemberProfile(discordId, true)
+    end)
+    if not ok or type(profile) ~= 'table' then
+        return nil
+    end
+    return {
+        name = profile.nick or profile.globalName or profile.username,
+        username = profile.username,
+        avatar = profile.avatarUrl,
+    }
+end
+
 MP.callback.register('mp_admin:open', { permission = 'admin.menu', rate = { 3, 0.5 } }, function(src)
     local itemList = {}
     if has(src, 'inventory.give') or has(src, 'inventory.view') then
@@ -603,6 +630,7 @@ MP.callback.register('mp_admin:open', { permission = 'admin.menu', rate = { 3, 0
             maxPlayers = GetConvarInt('sv_maxclients', 48),
             mode = Admin.currentMode(src),
             nameOptions = identity:GetNameOptions(),
+            discord = discordCard(src),
         }
 end)
 
@@ -1158,9 +1186,7 @@ local function openCommand(src, args)
     TriggerClientEvent('mp_admin:openPanel', src, target)
 end
 
-for _, command in ipairs({ 'admin', 'tx' }) do
-    MP.registerCommand(command, 'admin.menu', openCommand)
-end
+MP.registerCommand('admin', 'admin.menu', openCommand)
 
 exports('ClearRestrictions', function(src)
     if frozen[src] then
