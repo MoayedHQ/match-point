@@ -158,4 +158,42 @@ AddEventHandler('onResourceStop', function(resource)
     SetNuiFocusKeepInput(false)
 end)
 
+local language = nil
+
+local function pushLanguage(value)
+    if value ~= 'en' and value ~= 'ar' then
+        value = 'en'
+    end
+    if value == language then
+        return
+    end
+    language = value
+    send({ app = '*', type = 'language', value = value })
+end
+
+function UI:GetLanguage()
+    return language or 'en'
+end
+
+AddEventHandler('mp:client:session', function(session)
+    pushLanguage(type(session) == 'table' and type(session.settings) == 'table' and session.settings.language or nil)
+end)
+
+AddEventHandler('mp:client:settingChanged', function(key, value)
+    if key == 'language' then
+        pushLanguage(value)
+    end
+end)
+
+CreateThread(function()
+    if GetResourceState('mp_base') == 'started' then
+        local ok, value = pcall(function()
+            return exports.mp_base:GetSetting('language')
+        end)
+        if ok and value ~= nil then
+            pushLanguage(value)
+        end
+    end
+end)
+
 MPUI = UI

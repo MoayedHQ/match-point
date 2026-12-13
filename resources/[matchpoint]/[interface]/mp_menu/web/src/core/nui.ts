@@ -7,6 +7,7 @@ export type AppName =
   | 'lobby'
   | 'match'
   | 'menu'
+  | 'pause'
   | 'chat'
   | 'sanction'
   | 'storm'

@@ -112,7 +112,7 @@ MP.callback.register('mp_menu:travel', {
 end)
 
 MP.callback.register('mp_menu:leave', { rate = { 2, 0.5 } }, function(src)
-    DropPlayer(src, 'You left Match Point.')
+    DropPlayer(src, MPConfig.Core.ServerName ~= '' and ('You left ' .. MPConfig.Core.ServerName .. '.') or 'You left the server.')
     return true
 end)
 

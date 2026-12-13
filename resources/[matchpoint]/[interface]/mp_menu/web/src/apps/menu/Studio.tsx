@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { playSound } from '../../core/audio';
+import { t } from '../../core/i18n';
 import styles from './studio.module.css';
 
 type Value = boolean | number | string;
@@ -98,7 +99,7 @@ function Slider({
   return (
     <label className={styles.field}>
       <span>
-        {label}
+        {t(label)}
         <b>
           {value}
           {unit}
@@ -124,8 +125,8 @@ function Lever({ label, note, on, onToggle }: { label: string; note: string; on:
   return (
     <button type="button" className={styles.switch} role="switch" aria-checked={on} onClick={onToggle}>
       <span>
-        <b>{label}</b>
-        <small>{note}</small>
+        <b>{t(label)}</b>
+        <small>{note ? t(note) : null}</small>
       </span>
       <i className={on ? styles.leverOn : ''} />
     </button>
@@ -195,9 +196,9 @@ export function CrosshairStudio({ view, onCommit }: { view: CrosshairView; onCom
               outline={state.outline}
             />
           ) : (
-            <p>The standard game crosshair</p>
+            <p>{t('The standard game crosshair')}</p>
           )}
-          <em>Actual size</em>
+          <em>{t('Actual size')}</em>
         </div>
         <div className={styles.backdrops}>
           {BACKDROPS.map((b) => (
@@ -210,15 +211,16 @@ export function CrosshairStudio({ view, onCommit }: { view: CrosshairView; onCom
                 setBackdrop(b);
               }}
             >
-              {b.label}
+              {t(b.label)}
             </button>
           ))}
         </div>
-        <h3>{picked.label}</h3>
+        <h3>{t(picked.label)}</h3>
 
         <div className={styles.field}>
           <span>
-            Color<b>{view.colors.find((c) => c.key === state.color)?.label ?? ''}</b>
+            {t('Color')}
+            <b>{t(view.colors.find((c) => c.key === state.color)?.label ?? '')}</b>
           </span>
           <div className={styles.swatches}>
             {view.colors.map((c) => (
@@ -276,7 +278,8 @@ export function CrosshairStudio({ view, onCommit }: { view: CrosshairView; onCom
 
       <div className={styles.gallery}>
         <header>
-          <b>{view.styles.length}</b> crosshairs<span>Click one to equip it</span>
+          <b>{view.styles.length}</b> {t('crosshairs')}
+          <span>{t('Click one to equip it')}</span>
           <button type="button" className={styles.reset} onClick={reset}>
             Reset look
           </button>
@@ -307,8 +310,8 @@ export function CrosshairStudio({ view, onCommit }: { view: CrosshairView; onCom
                       <i>GTA</i>
                     )}
                   </span>
-                  <b>{s.label}</b>
-                  {on && <em>Equipped</em>}
+                  <b>{t(s.label)}</b>
+                  {on && <em>{t('Equipped')}</em>}
                 </button>
               </li>
             );
@@ -399,7 +402,7 @@ export function SkyStudio({ view, onCommit }: { view: SkyView; onCommit: Commit 
       <section className={state.custom ? '' : styles.idle}>
         <div className={styles.clock}>
           <strong>{clock(state.time)}</strong>
-          <em className={state.freeze ? styles.tagOn : ''}>{state.freeze ? 'Frozen' : 'Running'}</em>
+          <em className={state.freeze ? styles.tagOn : ''}>{t(state.freeze ? 'Frozen' : 'Running')}</em>
         </div>
         <input
           className={styles.slider}
@@ -422,7 +425,7 @@ export function SkyStudio({ view, onCommit }: { view: SkyView; onCommit: Commit 
               className={state.custom && state.time === p.time ? styles.chipOn : ''}
               onClick={() => setTime(p.time)}
             >
-              {p.label}
+              {t(p.label)}
               <small>{clock(p.time)}</small>
             </button>
           ))}
@@ -434,7 +437,7 @@ export function SkyStudio({ view, onCommit }: { view: SkyView; onCommit: Commit 
           onToggle={() => setFreeze(!state.freeze)}
         />
 
-        <h3>Weather</h3>
+        <h3>{t('Weather')}</h3>
         <ul className={styles.weathers}>
           {view.weathers.map((w) => {
             const on = state.custom && w.key === state.weather;
@@ -460,7 +463,7 @@ export function SkyStudio({ view, onCommit }: { view: SkyView; onCommit: Commit 
                   >
                     {WEATHER_ICONS[w.icon] ?? WEATHER_ICONS.sun}
                   </svg>
-                  <b>{w.label}</b>
+                  <b>{t(w.label)}</b>
                 </button>
               </li>
             );

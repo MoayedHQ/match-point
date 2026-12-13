@@ -105,7 +105,7 @@
 .presets .chipOn,
 .backdrops .chipOn:hover,
 .presets .chipOn:hover {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 .presets button {
@@ -139,7 +139,7 @@
   text-transform: uppercase;
 }
 .field > span b {
-  color: #f2d40c;
+  color: #e6192e;
   font-weight: 700;
   letter-spacing: 0.08em;
   font-variant-numeric: tabular-nums;
@@ -164,7 +164,7 @@
 .swatches .swatchOn {
   box-shadow:
     0 0 0 2px #101010,
-    0 0 0 4px #f2d40c;
+    0 0 0 4px #e6192e;
 }
 
 .slider {
@@ -172,7 +172,7 @@
   height: 6px;
   margin: 4px 0;
   border-radius: 999px;
-  background: linear-gradient(to right, #f2d40c var(--fill, 0%), rgba(255, 255, 255, 0.1) var(--fill, 0%));
+  background: linear-gradient(to right, #e6192e var(--fill, 0%), rgba(255, 255, 255, 0.1) var(--fill, 0%));
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
@@ -186,7 +186,7 @@
   background: #ececec;
 }
 .slider:focus-visible::-webkit-slider-thumb {
-  background: #f2d40c;
+  background: #e6192e;
 }
 
 .switch {
@@ -241,7 +241,7 @@
     background-color 0.2s ease;
 }
 .switch .leverOn {
-  background: #f2d40c;
+  background: #e6192e;
 }
 .switch .leverOn::after {
   background: #101010;
@@ -297,7 +297,7 @@
   text-transform: uppercase;
 }
 .gallery header b {
-  color: #f2d40c;
+  color: #e6192e;
   font-family: var(--f-display);
   font-size: 24px;
   font-weight: 400;
@@ -376,7 +376,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 2px #f2d40c;
+  box-shadow: inset 0 0 0 2px #e6192e;
   pointer-events: none;
 }
 .card em {
@@ -385,7 +385,7 @@
   left: 8px;
   padding: 1px 7px;
   border-radius: 4px;
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
   font-family: var(--f-text);
   font-size: 11px;
@@ -445,7 +445,7 @@
   text-transform: uppercase;
 }
 .clock .tagOn {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 .weathers {
@@ -487,12 +487,12 @@
 }
 .weatherOn,
 .weatherOn:hover {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 
 .cross button:focus-visible,
 .sky button:focus-visible {
-  outline: 2px solid #f2d40c;
+  outline: 2px solid #e6192e;
   outline-offset: 2px;
 }

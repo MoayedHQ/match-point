@@ -118,15 +118,17 @@ local function buildView(view)
         recoils = { min = recoil.min, max = recoil.max, step = 5, default = recoil.default },
         recoil = stored('recoil'),
     }
-    view.sky = {
-        weathers = sky.Weathers,
-        presets = sky.Presets,
-        step = sky.Step,
-        custom = stored('skyCustom'),
-        weather = stored('skyWeather'),
-        time = stored('skyTime'),
-        freeze = stored('skyFreeze'),
-    }
+    if MPConfig.Menu.SkyTab ~= false then
+        view.sky = {
+            weathers = sky.Weathers,
+            presets = sky.Presets,
+            step = sky.Step,
+            custom = stored('skyCustom'),
+            weather = stored('skyWeather'),
+            time = stored('skyTime'),
+            freeze = stored('skyFreeze'),
+        }
+    end
     view.travel = {}
     for _, entry in ipairs(cfg.Travel) do
         local zone = entry.zone and ((MPConfig.Spawn.Zones or {}).List or {})[entry.zone] or nil
@@ -162,7 +164,7 @@ local function buildView(view)
     return view
 end
 
-local function open()
+local function open(page)
     if isOpen or opening or blocked() or ui:HasFocus() then
         return
     end
@@ -173,7 +175,9 @@ local function open()
         return
     end
     isOpen = true
-    ui:Open('menu', buildView(view), { focus = true, cursor = true })
+    view = buildView(view)
+    view.page = page
+    ui:Open('menu', view, { focus = true, cursor = true })
 end
 
 local handlers = {}
@@ -335,8 +339,320 @@ end, false)
 RegisterCommand('-mp_menu', function() end, false)
 RegisterKeyMapping('+mp_menu', 'Open main menu', 'keyboard', cfg.Key)
 
+local pause = cfg.Pause or {}
+local pauseOpen = false
+local pauseCam = nil
+local pauseFrozen = nil
+local pausePosed = false
+local POSE_DICT = 'anim@heists@heist_corona@single_team'
+local POSE_NAME = 'single_team_loop_boss'
+
+CreateThread(function()
+    RequestAnimDict(POSE_DICT)
+end)
+
+local function canPose(ped)
+    return GetVehiclePedIsIn(ped, false) == 0
+        and not IsPedFalling(ped)
+        and not IsPedRagdoll(ped)
+        and not IsPedInParachuteFreeFall(ped)
+        and not IsPedSwimming(ped)
+        and not IsEntityDead(ped)
+end
+local frontendAt = 0
+local focusAt = 0
+local focusCheckAt = 0
+
+local CONTROL_PAUSE = 199
+local CONTROL_PAUSE_ALT = 200
+local REOPEN_GUARD_MS = 450
+
+local function pauseCameraStop()
+    if not pauseCam then
+        return
+    end
+
+    if pauseFrozen then
+        if DoesEntityExist(pauseFrozen) then
+            FreezeEntityPosition(pauseFrozen, false)
+        end
+        pauseFrozen = nil
+    end
+
+    if pausePosed then
+        local ped = PlayerPedId()
+        if IsEntityPlayingAnim(ped, POSE_DICT, POSE_NAME, 3) then
+            SetEntityAnimSpeed(ped, POSE_DICT, POSE_NAME, 1.0)
+            StopAnimTask(ped, POSE_DICT, POSE_NAME, 2.0)
+        end
+        pausePosed = false
+    end
+
+    RenderScriptCams(false, false, 0, true, true)
+    DestroyCam(pauseCam, false)
+    pauseCam = nil
+end
+
+local function pauseCameraAllowed()
+    local camera = pause.Camera
+
+    if not camera or not camera.Enabled then
+        return false
+    end
+
+    if pauseCam then
+        return true
+    end
+
+    return not IsEntityDead(PlayerPedId()) and GetRenderingCam() == -1
+end
+
+local function pauseCameraUpdate()
+    if not pauseCameraAllowed() then
+        pauseCameraStop()
+        return
+    end
+
+    local camera = pause.Camera
+    local ped = PlayerPedId()
+
+    if pauseCam then
+        if not pausePosed and not HasAnimDictLoaded(POSE_DICT) then
+            RequestAnimDict(POSE_DICT)
+        end
+
+        if not pausePosed and canPose(ped) and HasAnimDictLoaded(POSE_DICT) then
+            TaskPlayAnim(ped, POSE_DICT, POSE_NAME, 1000.0, 8.0, -1, 1, 0.0, false, false, false)
+            pausePosed = true
+        end
+
+        if not pauseFrozen and canPose(ped) then
+            FreezeEntityPosition(ped, true)
+            pauseFrozen = ped
+        end
+
+        if pauseFrozen and pausePosed and IsEntityPlayingAnim(ped, POSE_DICT, POSE_NAME, 3) then
+            SetEntityAnimSpeed(ped, POSE_DICT, POSE_NAME, 0.0)
+        end
+
+        if camera.Blur then
+            SetUseHiDof()
+        end
+        return
+    end
+
+    local vehicle = GetVehiclePedIsIn(ped, false)
+    local subject = vehicle ~= 0 and vehicle or ped
+    local distance = vehicle ~= 0 and camera.VehicleDistance or camera.Distance
+
+    local forward = GetEntityForwardVector(subject)
+    local aim = vehicle ~= 0 and GetEntityCoords(vehicle) + vector3(0.0, 0.0, 0.4) or GetPedBoneCoords(ped, 31086, 0.0, 0.0, 0.0)
+    local spot = aim + forward * distance + vector3(0.0, 0.0, camera.Height)
+
+    local probe = StartExpensiveSynchronousShapeTestLosProbe(aim.x, aim.y, aim.z, spot.x, spot.y, spot.z, 1, subject, 0)
+    local _, hit, hitAt = GetShapeTestResult(probe)
+
+    if hit == 1 then
+        spot = aim + (hitAt - aim) * 0.85
+    end
+
+
+    pauseCam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
+    SetCamFov(pauseCam, camera.Fov)
+
+    if camera.Blur then
+        SetCamUseShallowDofMode(pauseCam, true)
+        SetCamNearDof(pauseCam, 0.4)
+        SetCamFarDof(pauseCam, distance + 1.6)
+        SetCamDofStrength(pauseCam, 1.0)
+    end
+
+    SetCamCoord(pauseCam, spot.x, spot.y, spot.z)
+    PointCamAtCoord(pauseCam, aim.x, aim.y, aim.z)
+    RenderScriptCams(true, false, 0, true, true)
+end
+
+local function closePause()
+    if not pauseOpen then
+        return
+    end
+
+    pauseOpen = false
+    focusAt = GetGameTimer()
+    ui:Close('pause')
+    pauseCameraStop()
+end
+
+local function openPause()
+    if pauseOpen or isOpen or ui:HasFocus() then
+        return
+    end
+
+    pauseOpen = true
+
+    ui:Open('pause', {
+        name = GetPlayerName(PlayerId()),
+        id = GetPlayerServerId(PlayerId()),
+        server = MPConfig.Core.ServerName,
+        menuKey = cfg.Key,
+        lobby = started('mp_ranked'),
+        shop = started('mp_shop'),
+    }, { focus = true, cursor = true })
+end
+
+local function openFrontend(version, deeper)
+    closePause()
+    ActivateFrontendMenu(GetHashKey(version), false, -1)
+
+    if not deeper then
+        return
+    end
+
+    local giveUpAt = GetGameTimer() + 1500
+
+    while not IsPauseMenuActive() and GetGameTimer() < giveUpAt do
+        Wait(0)
+    end
+
+    Wait(100)
+    PauseMenuceptionGoDeeper(0)
+end
+
+local pauseHandlers = {}
+
+function pauseHandlers.resume()
+    closePause()
+    return { true }
+end
+
+pauseHandlers.close = pauseHandlers.resume
+pauseHandlers.escape = pauseHandlers.resume
+
+function pauseHandlers.menu()
+    closePause()
+    open()
+    return { true }
+end
+
+function pauseHandlers.lobby()
+    if not started('mp_ranked') then
+        return { false, 'unavailable' }
+    end
+
+    closePause()
+    exports.mp_ranked:OpenLobby()
+    return { true }
+end
+
+function pauseHandlers.shop()
+    if not started('mp_shop') then
+        return { false, 'unavailable' }
+    end
+
+    closePause()
+    exports.mp_shop:Open()
+    return { true }
+end
+
+function pauseHandlers.map()
+    openFrontend('FE_MENU_VERSION_MP_PAUSE', true)
+    return { true }
+end
+
+function pauseHandlers.graphics()
+    openFrontend('FE_MENU_VERSION_LANDING_MENU', false)
+    return { true }
+end
+
+function pauseHandlers.settingsView()
+    local ok, view = MP.callback.await('mp_menu:open')
+    if not ok or type(view) ~= 'table' then
+        return { false, 'unavailable' }
+    end
+    view = buildView(view)
+    return {
+        true,
+        {
+            settings = view.settings,
+            keys = view.keys,
+            crosshair = view.crosshair,
+            sky = view.sky,
+        },
+    }
+end
+
+function pauseHandlers.setting(data)
+    return handlers.setting(data)
+end
+
+function pauseHandlers.leave()
+    return { MP.callback.await('mp_menu:leave') }
+end
+
+ui:Register('pause', function(action, data)
+    local handler = pauseHandlers[action]
+
+    if not handler then
+        return { false, 'unknown_action' }
+    end
+
+    return handler(type(data) == 'table' and data or {})
+end)
+
+exports('IsPauseOpen', function()
+    return pauseOpen
+end)
+
+if pause.Enabled then
+    CreateThread(function()
+        while true do
+            Wait(0)
+
+            local now = GetGameTimer()
+
+            if IsPauseMenuActive() then
+                frontendAt = now
+            else
+                DisableControlAction(0, CONTROL_PAUSE, true)
+                DisableControlAction(0, CONTROL_PAUSE_ALT, true)
+
+                if pauseOpen then
+                    pauseCameraUpdate()
+                    HideHudAndRadarThisFrame()
+                else
+                    if now >= focusCheckAt then
+                        focusCheckAt = now + 150
+
+                        if ui:HasFocus() then
+                            focusAt = now
+                        end
+                    end
+
+                    local pressed = IsDisabledControlJustReleased(0, CONTROL_PAUSE)
+                        or IsDisabledControlJustReleased(0, CONTROL_PAUSE_ALT)
+                    local settled = now - frontendAt > REOPEN_GUARD_MS and now - focusAt > REOPEN_GUARD_MS
+
+                    if pressed and settled then
+                        openPause()
+                    end
+                end
+            end
+        end
+    end)
+end
+
 AddEventHandler('onResourceStop', function(resource)
-    if resource == GetCurrentResourceName() and isOpen then
+    if resource ~= GetCurrentResourceName() then
+        return
+    end
+
+    if isOpen then
         ui:Close('menu')
     end
+
+    if pauseOpen then
+        ui:Close('pause')
+    end
+
+    pauseCameraStop()
 end)

@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { subscribe } from './core/nui';
 import { playSound } from './core/audio';
 import { MenuApp } from './apps/menu/MenuApp';
+import { PauseApp } from './apps/pause/PauseApp';
 
-type Windowed = 'menu';
+type Windowed = 'menu' | 'pause';
 
 interface AppState {
   open: boolean;
@@ -13,6 +14,7 @@ interface AppState {
 
 const initial: Record<Windowed, AppState> = {
   menu: { open: false, nonce: 0, payload: null },
+  pause: { open: false, nonce: 0, payload: null },
 };
 
 const SILENT = new Set<Windowed>([]);
@@ -35,5 +37,10 @@ export function Root() {
     [],
   );
 
-  return <>{apps.menu.open && <MenuApp key={apps.menu.nonce} payload={apps.menu.payload} />}</>;
+  return (
+    <>
+      {apps.menu.open && <MenuApp key={apps.menu.nonce} payload={apps.menu.payload} />}
+      {apps.pause.open && <PauseApp key={apps.pause.nonce} payload={apps.pause.payload} />}
+    </>
+  );
 }

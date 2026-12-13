@@ -3,6 +3,7 @@ MPConfig = MPConfig or {}
 MPConfig.Menu = {
     Key = 'F1',
     TravelCooldown = 5,
+    SkyTab = true,
     Travel = {
         { key = 'lobby', label = 'Lobby Spawn', description = 'Back to the arrival pad', icon = 'pin' },
         {
@@ -28,8 +29,26 @@ MPConfig.Menu = {
         },
     },
     Settings = {
+        {
+            key = 'language',
+            label = 'Language',
+            description = 'Interface language',
+            type = 'choice',
+            options = { { value = 'en', label = 'English' }, { value = 'ar', label = 'العربية' } },
+        },
         { key = 'showOverheadIds', label = 'Player IDs above heads', description = 'Show IDs over other players' },
         { key = 'showOwnId', label = 'My own ID', description = 'Show the ID above your character' },
+    },
+    Pause = {
+        Enabled = true,
+        Camera = {
+            Enabled = true,
+            Fov = 38.0,
+            Distance = 1.9,
+            VehicleDistance = 6.5,
+            Height = 0.05,
+            Blur = true,
+        },
     },
     Keys = {
         { key = 'F1', label = 'Main menu' },
