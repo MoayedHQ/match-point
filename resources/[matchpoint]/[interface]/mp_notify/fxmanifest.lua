@@ -1,10 +1,10 @@
-fx_version('1.1.0')
+fx_version('cerulean')
 game('gta5')
 lua54('yes')
 
 name('mp_notify')
 author('Match Point')
-version('1.0.0')
+version('1.1.0')
 description('Match Point notifications and NUI focus coordination')
 
 ui_page('web/dist/index.html')

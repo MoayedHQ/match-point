@@ -1,10 +1,10 @@
-fx_version('1.1.0')
+fx_version('cerulean')
 game('gta5')
 lua54('yes')
 
 name('mp_radio')
 author('Match Point')
-version('1.0.0')
+version('1.1.0')
 description('Match Point radio: frequencies over pma-voice with blocked and restricted channels')
 
 dependencies({

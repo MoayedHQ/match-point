@@ -1,10 +1,10 @@
-fx_version('1.1.0')
+fx_version('cerulean')
 game('gta5')
 lua54('yes')
 
 name('mp_ranked')
 author('Match Point')
-version('1.0.0')
+version('1.1.0')
 description('Match Point ranked lobby, parties, friends, matchmaking and matches')
 
 data_file('DLC_ITYP_REQUEST')('stream/mp_package.ytyp')

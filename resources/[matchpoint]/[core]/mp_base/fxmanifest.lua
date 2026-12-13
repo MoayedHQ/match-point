@@ -1,10 +1,10 @@
-fx_version('1.0.1')
+fx_version('cerulean')
 game('gta5')
 lua54('yes')
 
 name('mp_base')
 author('Match Point')
-version('1.0.0')
+version('1.0.1')
 description('Match Point core: accounts, sessions, permissions, audit and database schema')
 
 dependencies({
