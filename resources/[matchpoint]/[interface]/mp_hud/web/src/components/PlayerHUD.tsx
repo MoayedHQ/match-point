@@ -41,11 +41,29 @@ const PlayerHUD: React.FC<Props> = ({ config }) => {
     lastHealth.current = hud.health;
   }, [hud.health]);
 
+
   const { LowThreshold, CriticalThreshold } = config.healthConfig;
   const tone = hud.health <= CriticalThreshold ? 'critical' : hud.health <= LowThreshold ? 'low' : '';
 
   return (
     <div className={`player ${tone} ${voice.talking ? 'talking' : ''} ${hud.health <= 0 ? 'dead' : ''}`}>
+      <div className="vitals">
+        <div className="numbers">
+          <div className="health">
+            <b className="hp">{hud.health}</b>
+          </div>
+        </div>
+        <i className="silk" />
+        <div className="identity">
+          <span className="name">{hud.playerName}</span>
+          <span className="id">#{hud.serverId}</span>
+          <span className="range" aria-hidden="true">
+            {[1, 2, 3].map((level) => (
+              <i key={level} className={`${voice.range >= level ? 'on' : ''} ${voice.talking ? 'live' : ''}`} />
+            ))}
+          </span>
+        </div>
+      </div>
       <div className="dial">
         {hits > 0 && <i key={hits} className="pulse" />}
         <svg viewBox="0 0 120 120" aria-hidden="true">
@@ -81,27 +99,6 @@ const PlayerHUD: React.FC<Props> = ({ config }) => {
             )}
           </span>
         )}
-      </div>
-      <div className="vitals">
-        <div className="numbers">
-          <b className="hp">{hud.health}</b>
-          {hud.armour > 0 && (
-            <span className="armour">
-              {hud.armour}
-              <small>SHIELD</small>
-            </span>
-          )}
-        </div>
-        <i className="silk" />
-        <div className="identity">
-          <span className="name">{hud.playerName}</span>
-          <span className="id">#{hud.serverId}</span>
-          <span className="range" aria-hidden="true">
-            {[1, 2, 3].map((level) => (
-              <i key={level} className={`${voice.range >= level ? 'on' : ''} ${voice.talking ? 'live' : ''}`} />
-            ))}
-          </span>
-        </div>
       </div>
     </div>
   );

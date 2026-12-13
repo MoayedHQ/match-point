@@ -157,12 +157,14 @@ local function UpdateWeaponHUD()
     end
 end
 
+local GhostTalk = false
+
 local function UpdateVoice()
     if not UIReady or not cfg.Enabled or not cfg.PlayerHUD.Enabled or not cfg.Voice.Enabled then
         return
     end
     local player = PlayerId()
-    local talking = NetworkIsPlayerTalking(player) or MumbleIsPlayerTalking(player)
+    local talking = not GhostTalk and (NetworkIsPlayerTalking(player) or MumbleIsPlayerTalking(player))
     if talking ~= IsTalking then
         IsTalking = talking
         SendNUIMessage({ action = 'voice:update', data = { talking = IsTalking, range = VoiceRange } })
@@ -370,5 +372,56 @@ CreateThread(function()
             end
         end
         Wait(sleep)
+    end
+end)
+
+local function voiceReady()
+    return GetResourceState('pma-voice') == 'started'
+end
+
+local function setGhostTalk(value)
+    if value == GhostTalk then
+        return
+    end
+    GhostTalk = value
+    if voiceReady() then
+        if value then
+            exports['pma-voice']:overrideProximityRange(0.01, true)
+        else
+            exports['pma-voice']:clearProximityOverride()
+        end
+    end
+end
+
+CreateThread(function()
+    if not (cfg.Voice and cfg.Voice.MuteUnfocused) then
+        return
+    end
+    local lastPress = 0
+    local lastTalk = 0
+    while true do
+        Wait(100)
+        local now = GetGameTimer()
+        local pressed = IsControlPressed(0, 249) or IsDisabledControlPressed(0, 249)
+        local talking = MumbleIsPlayerTalking(PlayerId())
+        if pressed then
+            lastPress = now
+        end
+        if talking then
+            lastTalk = now
+        end
+        if GhostTalk then
+            if pressed or now - lastTalk > 400 then
+                setGhostTalk(false)
+            end
+        elseif talking and now - lastPress > 600 and not IsNuiFocused() and LocalPlayer.state.radioActive ~= true then
+            setGhostTalk(true)
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(resource)
+    if resource == GetCurrentResourceName() and GhostTalk and voiceReady() then
+        exports['pma-voice']:clearProximityOverride()
     end
 end)

@@ -18,7 +18,7 @@ MPConfig.Hud = {
     },
 
     Health = { LowThreshold = 40, CriticalThreshold = 20, SmoothTransition = true },
-    Voice = { Enabled = true },
+    Voice = { Enabled = true, MuteUnfocused = false },
     Avatar = { Enabled = true, Fallback = 'https://i.imgur.com/3VxgXQz.png' },
     UpdateRates = { Health = 250, Weapon = 120, Voice = 50, Visibility = 250 },
 

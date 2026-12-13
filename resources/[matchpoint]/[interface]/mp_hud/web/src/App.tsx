@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import PlayerHUD from './components/PlayerHUD';
-import WeaponHUD from './components/WeaponHUD';
 import VehicleHUD from './components/VehicleHUD';
 import ServerStats from './components/ServerStats';
 import Crosshair from './components/Crosshair';
@@ -52,7 +51,6 @@ const App: React.FC = () => {
     <>
       <div className="hud-container" style={{ display: visible ? undefined : 'none' }}>
         <PlayerHUD config={config} />
-        <WeaponHUD config={config} />
         <VehicleHUD />
         <ServerStats />
       </div>
