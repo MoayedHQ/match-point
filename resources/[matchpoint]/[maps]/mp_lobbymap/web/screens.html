@@ -20,7 +20,7 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: #0b0b0b;
+        background: #0d0c0e;
       }
       canvas {
         position: fixed;
@@ -39,9 +39,10 @@
       const W = (canvas.width = window.innerWidth);
       const H = (canvas.height = window.innerHeight);
       const C = {
-        gold: '#f2d40c',
-        base: '#101010',
-        panel: '#151515',
+        gold: '#e6192e',
+        hot: '#ff3548',
+        base: '#0d0c0e',
+        panel: '#121113',
         text: '#ececec',
         soft: 'rgba(236,236,236,0.86)',
         muted: 'rgba(236,236,236,0.62)',
@@ -390,17 +391,67 @@
         return `${weight} ${to}px ${family}`;
       }
 
+      function slashes(x, y, w, h, k, color, step) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.fillStyle = color;
+        const s = (step || 300) * k;
+        for (let o = -h; o < w + h; o += s) {
+          ctx.beginPath();
+          ctx.moveTo(x + o, y + h);
+          ctx.lineTo(x + o + 36 * k, y + h);
+          ctx.lineTo(x + o + 36 * k + h, y);
+          ctx.lineTo(x + o + h, y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(x + o + 54 * k, y + h);
+          ctx.lineTo(x + o + 72 * k, y + h);
+          ctx.lineTo(x + o + 72 * k + h, y);
+          ctx.lineTo(x + o + 54 * k + h, y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      function redPanel(x, y, w, h, r, k) {
+        const g = ctx.createLinearGradient(x, y, x + w, y + h);
+        g.addColorStop(0, '#c41024');
+        g.addColorStop(1, '#780b18');
+        box(x, y, w, h, r, g);
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, r);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(45,0,8,0.38)';
+        [
+          [w * 0.16, w * 0.09],
+          [w * 0.06, w * 0.045],
+        ].forEach(([off, bw]) => {
+          ctx.beginPath();
+          ctx.moveTo(x + w - off - bw, y + h);
+          ctx.lineTo(x + w - off, y + h);
+          ctx.lineTo(x + w - off + h * 0.9, y);
+          ctx.lineTo(x + w - off - bw + h * 0.9, y);
+          ctx.closePath();
+          ctx.fill();
+        });
+        ctx.restore();
+        box(x + 1, y + 1, w - 2, h - 2, r, null, 'rgba(255,53,72,0.9)', Math.max(1, 1.5 * k));
+      }
+
       function backdrop(scale) {
         ctx.fillStyle = C.base;
         ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = C.gold;
-        ctx.beginPath();
-        ctx.moveTo(48 * scale, 0);
-        ctx.lineTo(120 * scale, 0);
-        ctx.lineTo(114 * scale, 9 * scale);
-        ctx.lineTo(42 * scale, 9 * scale);
-        ctx.closePath();
-        ctx.fill();
+        slashes(0, 0, W, H, scale, 'rgba(120,11,24,0.16)', 300);
+        const g = ctx.createLinearGradient(0, 0, W, 0);
+        g.addColorStop(0, '#e6192e');
+        g.addColorStop(1, '#780b18');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, 6 * scale);
       }
 
       function frame() {}
@@ -419,13 +470,15 @@
         const k = W / 1024;
         backdrop(k);
         const L = 44 * k;
-        text('HALL OF FAME', L, 50 * k, `700 ${15 * k}px ${TEXT}`, C.gold, 'left', 6 * k);
+        text('HALL OF FAME', L, 48 * k, `700 ${15 * k}px ${TEXT}`, C.hot, 'left', 6 * k);
         text('RANKED TOP 50', L, 92 * k, `400 ${44 * k}px ${DISPLAY}`, C.text, 'left', 1 * k);
         const y0 = 128 * k;
         const bottom = H - 36 * k;
         if (!leaders.length) {
-          box(L, y0, W - L * 2, bottom - y0, 18 * k, '#171717');
-          text('NO CHAMPIONS YET', W / 2, (y0 + bottom) / 2, `400 ${44 * k}px ${DISPLAY}`, C.faint, 'center', 2 * k);
+          box(L, y0, W - L * 2, bottom - y0, 14 * k, C.panel, '#302c30', 1.5 * k);
+          emblem('Master', '#e6192e', W / 2, (y0 + bottom) / 2 - 34 * k, 96 * k);
+          text('NO CHAMPIONS YET', W / 2, (y0 + bottom) / 2 + 42 * k, `400 ${40 * k}px ${DISPLAY}`, C.text, 'center', 2 * k);
+          text('PLAY RANKED TO CLAIM THE TOP SPOT', W / 2, (y0 + bottom) / 2 + 78 * k, `700 ${14 * k}px ${TEXT}`, C.muted, 'center', 4 * k);
           return;
         }
 
@@ -433,13 +486,12 @@
         const cw = 250 * k;
         const ch = bottom - y0;
         const color = safeColor(champ.color, '#84848a');
-        box(L, y0, cw, ch, 18 * k, '#171717');
+        redPanel(L, y0, cw, ch, 14 * k, k);
         const champFace = face(champ.avatar);
-        if (champFace) faceBackdrop(champ.avatar, champFace, L, y0, cw, ch, 18 * k);
-        text('01', L + 22 * k, y0 + 34 * k, `400 ${30 * k}px ${DISPLAY}`, C.gold, 'left', 1 * k);
+        text('01', L + 22 * k, y0 + 34 * k, `400 ${30 * k}px ${DISPLAY}`, C.text, 'left', 1 * k);
         const tw = 96 * k;
-        box(L + cw - 20 * k - tw, y0 + 20 * k, tw, 28 * k, 8 * k, C.gold);
-        text('CHAMPION', L + cw - 20 * k - tw / 2, y0 + 34.5 * k, `700 ${12 * k}px ${TEXT}`, C.base, 'center', 2 * k);
+        box(L + cw - 20 * k - tw, y0 + 20 * k, tw, 28 * k, 6 * k, 'rgba(13,12,14,0.85)');
+        text('CHAMPION', L + cw - 20 * k - tw / 2, y0 + 34.5 * k, `700 ${12 * k}px ${TEXT}`, C.text, 'center', 2 * k);
         const fy = y0 + ch * 0.37;
         if (champFace) faceDisc(champFace, L + cw / 2, fy, ch * 0.36, champ.tier, color);
         else emblem(champ.tier, color, L + cw / 2, fy, ch * 0.38);
@@ -459,7 +511,7 @@
           L + cw / 2,
           y0 + ch * 0.655 + 25 * k,
           `700 ${13 * k}px ${TEXT}`,
-          color,
+          C.soft,
           'center',
           4 * k,
         );
@@ -468,7 +520,7 @@
           L + cw / 2,
           y0 + ch - 26 * k,
           `400 ${26 * k}px ${DISPLAY}`,
-          C.gold,
+          C.text,
           'center',
           1 * k,
         );
@@ -524,7 +576,7 @@
           const rank = first + r + 1;
           if (!p) continue;
           const top3 = rank <= 3;
-          box(tx, y + 3 * k, tW, rowH - 6 * k, 10 * k, r % 2 === 0 ? '#181818' : '#141414');
+          box(tx, y + 3 * k, tW, rowH - 6 * k, 10 * k, r % 2 === 0 ? '#181719' : '#141315', top3 ? 'rgba(230,25,46,0.55)' : '#262326', 1.2 * k);
           if (top3) box(tx, y + 3 * k + (rowH - 6 * k) * 0.22, 4 * k, (rowH - 6 * k) * 0.56, 2 * k, C.gold);
           const cy = y + rowH / 2;
           const pc = safeColor(p.color, '#84848a');
@@ -595,7 +647,9 @@
         ctx.fillStyle = C.gold;
         ctx.fillRect(cx - 22 * k, 92 * k, 44 * k, 3 * k);
         if (!p) {
-          text('?', cx, H / 2, `400 ${150 * k}px ${DISPLAY}`, C.faint, 'center');
+          emblem('Master', '#e6192e', cx, H / 2 - 40 * k, 150 * k);
+          text('OPEN SPOT', cx, H / 2 + 80 * k, `400 ${38 * k}px ${DISPLAY}`, C.text, 'center', 1 * k);
+          text('CLAIM IT IN RANKED', cx, H / 2 + 116 * k, `700 ${13 * k}px ${TEXT}`, C.muted, 'center', 4 * k);
           frame(k);
           return;
         }
@@ -616,9 +670,9 @@
           W - 36 * k,
         );
         text(String(p.tier ?? '').toUpperCase(), cx, 546 * k, `700 ${17 * k}px ${TEXT}`, color, 'center', 4 * k);
-        box(24 * k, 600 * k, W - 48 * k, 120 * k, 12 * k, 'rgba(242,212,12,0.07)', C.gold, 2 * k);
-        text(String(p.rating ?? 0), cx, 648 * k, `400 ${52 * k}px ${DISPLAY}`, C.gold, 'center', 1 * k);
-        text('POINTS', cx, 694 * k, `700 ${14 * k}px ${TEXT}`, C.muted, 'center', 4 * k);
+        redPanel(24 * k, 600 * k, W - 48 * k, 120 * k, 12 * k, k);
+        text(String(p.rating ?? 0), cx, 648 * k, `400 ${52 * k}px ${DISPLAY}`, C.text, 'center', 1 * k);
+        text('POINTS', cx, 694 * k, `700 ${14 * k}px ${TEXT}`, C.soft, 'center', 4 * k);
         frame(k);
       }
 
@@ -626,25 +680,22 @@
         const k = W / 512;
         ctx.fillStyle = C.base;
         ctx.fillRect(0, 0, W, H);
+        slashes(0, 0, W, H, k, 'rgba(120,11,24,0.16)', 300);
         const rowH = H / 3;
         for (let i = 0; i < 3; i += 1) {
           const p = leaders[i];
           const y = i * rowH;
           const first = i === 0;
-          box(
-            10 * k,
-            y + 10 * k,
-            W - 20 * k,
-            rowH - 20 * k,
-            18 * k,
-            first ? 'rgba(242,212,12,0.07)' : '#141414',
-            first ? C.gold : 'rgba(236,236,236,0.22)',
-            3 * k,
-          );
-          if (!p) continue;
+          if (first) redPanel(10 * k, y + 10 * k, W - 20 * k, rowH - 20 * k, 14 * k, k);
+          else box(10 * k, y + 10 * k, W - 20 * k, rowH - 20 * k, 14 * k, C.panel, '#302c30', 2 * k);
+          if (!p) {
+            text(String(i + 1), 64 * k, y + rowH / 2 + 4 * k, `400 ${120 * k}px ${DISPLAY}`, first ? 'rgba(255,255,255,0.9)' : C.faint, 'center');
+            text('OPEN SPOT', 228 * k, y + rowH / 2, `400 ${48 * k}px ${DISPLAY}`, first ? C.text : C.faint, 'left', 1 * k);
+            continue;
+          }
           const cy = y + rowH / 2;
           const color = safeColor(p.color, '#84848a');
-          text(String(i + 1), 64 * k, cy + 4 * k, `400 ${120 * k}px ${DISPLAY}`, first ? C.gold : C.faint, 'center');
+          text(String(i + 1), 64 * k, cy + 4 * k, `400 ${120 * k}px ${DISPLAY}`, first ? 'rgba(255,255,255,0.9)' : C.faint, 'center');
           const plaqueFace = face(p.avatar);
           if (plaqueFace) faceDisc(plaqueFace, 162 * k, cy, 96 * k, p.tier, color);
           else emblem(p.tier, color, 162 * k, cy, 104 * k);
@@ -666,7 +717,7 @@
             nx,
             cy + 30 * k,
             `700 ${22 * k}px ${TEXT}`,
-            color,
+            first ? C.soft : color,
             'left',
             4 * k,
             max,
@@ -676,7 +727,7 @@
             nx,
             cy + 64 * k,
             `400 ${28 * k}px ${DISPLAY}`,
-            first ? C.gold : C.soft,
+            first ? C.text : C.hot,
             'left',
             1 * k,
             max,

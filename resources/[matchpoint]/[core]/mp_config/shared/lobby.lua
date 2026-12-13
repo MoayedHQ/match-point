@@ -22,8 +22,6 @@ MPConfig.Lobby = {
         },
         List = {
             { view = 'Wide', pos = { 0.0, 57.25, 13.5 }, right = { 1.0, 0.0 }, size = { 26.0, 11.7 } },
-            { view = 'Wide', pos = { -57.25, 0.0, 12.2 }, right = { 0.0, 1.0 }, size = { 18.0, 8.1 } },
-            { view = 'Wide', pos = { 57.25, 0.0, 12.2 }, right = { 0.0, -1.0 }, size = { 18.0, 8.1 } },
         },
     },
 }
