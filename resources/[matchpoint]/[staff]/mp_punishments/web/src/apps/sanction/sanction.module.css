@@ -6,82 +6,130 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1rem;
-  background: rgba(133, 3, 3, 0.95);
-  color: whitesmoke;
-  font-family: Roboto, 'Segoe UI', Helvetica, Arial, sans-serif;
+  gap: 28px;
+  background:
+    repeating-linear-gradient(
+      -48deg,
+      transparent 0 150px,
+      rgba(120, 11, 24, 0.16) 150px 186px,
+      transparent 186px 204px,
+      rgba(120, 11, 24, 0.16) 204px 222px,
+      transparent 222px 300px
+    ),
+    radial-gradient(ellipse 70% 70% at 50% 50%, rgba(69, 10, 18, 0.94), rgba(13, 12, 14, 0.97));
+  color: #f5f5f5;
+  font-family: var(--f-text);
   pointer-events: none;
   animation: warnIn 225ms ease-out;
 }
 .pulse {
   position: absolute;
   inset: 0;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(230, 25, 46, 0.22);
   opacity: 0;
   animation: warnPulse 500ms ease-in-out;
 }
 .box {
   position: relative;
-  max-width: 700px;
+  width: min(760px, 90vw);
+  overflow: hidden;
+  border: 1px solid #302c30;
+  border-radius: 8px;
+  background: #121113;
 }
 .inner {
-  padding: 32px;
-  border: 3px dashed whitesmoke;
-  border-radius: 12px;
+  padding: 0 0 30px;
 }
 .inner h1 {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: max-content;
-  margin: -20px auto 18px;
-  padding-bottom: 5px;
-  border-bottom: 2px solid whitesmoke;
-  font-size: 3rem;
-  font-weight: 700;
-  line-height: 1.17;
+  justify-content: center;
+  gap: 18px;
+  height: 104px;
+  margin: 0 0 30px;
+  overflow: hidden;
+  border-bottom: 1px solid #ff3548;
+  background: linear-gradient(135deg, #c41024, #780b18);
+  font-family: var(--f-display);
+  font-size: 68px;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.inner h1::before,
+.inner h1::after {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  background: rgba(45, 0, 8, 0.38);
+  content: '';
+  transform: skewX(-42deg);
+}
+.inner h1::before {
+  right: 64px;
+  width: 40px;
+}
+.inner h1::after {
+  right: 24px;
+  width: 20px;
 }
 .inner h1 svg {
-  color: darksalmon;
+  position: relative;
+  z-index: 1;
+  color: #f5f5f5;
 }
 .reason {
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 400;
-  letter-spacing: 1px;
-  line-height: 1.33;
+  padding: 0 44px;
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.3;
   text-align: center;
   overflow-wrap: anywhere;
 }
 .author {
-  margin: 12px 0 -20px;
-  font-size: 0.875rem;
-  font-weight: 400;
-  letter-spacing: 1px;
-  opacity: 0.85;
-  text-align: right;
+  margin: 26px 44px 0;
+  padding-top: 18px;
+  border-top: 1px solid #262326;
+  color: #777378;
+  font-family: var(--f-display);
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
 }
 .stale {
-  margin: 1rem 0 0;
+  margin: 0;
+  padding: 14px 24px;
+  border-top: 1px solid #302c30;
+  background: #181719;
+  color: #d6d3d7;
+  font-size: 16px;
   font-weight: 600;
-  letter-spacing: 1px;
-  opacity: 0.85;
+  letter-spacing: 0.04em;
   text-align: center;
 }
 .instruction {
   position: relative;
   margin: 0;
-  font-weight: 400;
+  color: #d6d3d7;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
 }
 .instruction kbd {
-  padding: 0.15rem 0.35rem;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.15);
-  font-family: var(--mono);
-  font-size: 1.25em;
-  font-weight: 600;
-  letter-spacing: 1px;
+  display: inline-block;
+  margin: 0 4px;
+  padding: 4px 14px;
+  border: 1px solid #ff3548;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #c41024, #780b18);
+  color: #f5f5f5;
+  font-family: var(--f-display);
+  font-size: 1.1em;
+  font-weight: 400;
+  letter-spacing: 0.06em;
 }
 @keyframes warnIn {
   from {
