@@ -15,8 +15,11 @@ dependencies({
 loadscreen('loadscreen/index.html')
 loadscreen_manual_shutdown('yes')
 
+ui_page('transfer/index.html')
+
 files({
     'loadscreen/*',
+    'transfer/*',
 })
 
 shared_scripts({
