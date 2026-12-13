@@ -52,7 +52,6 @@ MPConfig.Menu = {
     },
     Keys = {
         { key = 'F1', label = 'Main menu' },
-        { key = 'F3', label = 'Coin shop' },
         { key = 'TAB', label = 'Inventory' },
         { key = '1-5', label = 'Hotbar' },
         { key = 'T', label = 'Chat' },

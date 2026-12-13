@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { BrandMark } from '../../components/BrandMark';
+import { useBrand } from '../../core/brand';
 import { call, subscribe } from '../../core/nui';
 import { playSound } from '../../core/audio';
+import { isAr, local, t, useLang } from '../../core/i18n';
 import { Icon, paths, type IconName } from '../../components/Icon';
 import s from './shop.module.css';
 
@@ -48,18 +51,26 @@ const ERRORS: Record<string, string> = {
   timeout: 'Server did not respond',
 };
 const CATEGORY_ICON: Record<string, IconName> = { skin: 'gun', kill: 'skull', chat: 'megaphone', car: 'car' };
+const TAB_ICON: Record<string, IconName> = {
+  skin: 'rifle',
+  kill: 'sparkle',
+  chat: 'palette',
+  car: 'car',
+  __top: 'crown',
+};
+const SINGULAR: Record<string, string> = { skin: 'Weapon skin', kill: 'Kill effect', chat: 'Name color', car: 'Car' };
 const TOP = '__top';
 const HOLD_MS = 800;
 const BASE_W = 1920;
 const BASE_H = 1080;
-const TITLE_MAX = 104;
-const TITLE_MIN = 44;
-const TITLE_FIT = 1080;
+const TITLE_MAX = 128;
+const TITLE_MIN = 52;
+const TITLE_FIT = 900;
 const COLOR = /^#[0-9a-f]{3,8}$/i;
 const IMAGE = /^(nui:\/\/|https:\/\/)[\w\-./%]+\.(png|jpe?g|webp)$/i;
 
 const num = (n: number) => Math.max(0, Math.round(n)).toLocaleString('en-US');
-const colorOf = (item: Item | undefined) => (item && COLOR.test(item.color) ? item.color : '#f2d40c');
+const colorOf = (item: Item | undefined) => (item && COLOR.test(item.color) ? item.color : '#e6192e');
 const iconOf = (item: Item): IconName =>
   item.icon && item.icon in paths ? (item.icon as IconName) : (CATEGORY_ICON[item.category] ?? 'sparkle');
 
@@ -92,6 +103,14 @@ function useCounter(target: number) {
     return () => cancelAnimationFrame(frame);
   }, [target]);
   return shown;
+}
+
+function Coin({ size }: { size: number }) {
+  return (
+    <span className={s.coin} style={{ width: size, height: size, fontSize: size * 0.56 }}>
+      S
+    </span>
+  );
 }
 
 function Pistol({ color }: { color: string }) {
@@ -165,7 +184,9 @@ function titleSize(label: string) {
 }
 
 export function ShopApp({ payload }: { payload: unknown }) {
+  const brand = useBrand();
   const initial = (payload ?? {}) as Payload;
+  const lang = useLang();
   const [view, setView] = useState<View>(() => readView(initial));
   const [category, setCategory] = useState<string>(() => readView(initial).categories[0]?.key ?? TOP);
   const [picked, setPicked] = useState<Record<string, string>>({});
@@ -184,8 +205,13 @@ export function ShopApp({ payload }: { payload: unknown }) {
 
   const items = useMemo(() => view.items.filter((i) => i.category === category), [view.items, category]);
   const current = items.find((i) => i.key === picked[category]) ?? items.find((i) => i.equipped) ?? items[0];
-  const accent = colorOf(current);
-  const tabs = useMemo(() => [...view.categories, { key: TOP, label: 'Top coins' }], [view.categories]);
+  const tabs = useMemo(
+    () => [
+      ...view.categories.map((c) => ({ key: c.key, label: local(c, 'label') })),
+      { key: TOP, label: t('Top coins') },
+    ],
+    [view.categories, lang],
+  );
   const title = tabs.find((t) => t.key === category)?.label ?? '';
 
   useEffect(() => {
@@ -234,7 +260,7 @@ export function ShopApp({ payload }: { payload: unknown }) {
       setSending(false);
       if (!result.ok || !result.data) {
         playSound('error');
-        note('error', (result.error && ERRORS[result.error]) ?? 'Action failed');
+        note('error', t((result.error && ERRORS[result.error]) ?? 'Action failed'));
         return false;
       }
       const data = result.data;
@@ -315,7 +341,8 @@ export function ShopApp({ payload }: { payload: unknown }) {
 
   const startHold = () => {
     if (!current || !canBuy || holding) return;
-    const { key, label } = current;
+    const { key } = current;
+    const label = local(current, 'label');
     playSound('select');
     setHolding(true);
     holdTimer.current = window.setTimeout(() => {
@@ -335,25 +362,30 @@ export function ShopApp({ payload }: { payload: unknown }) {
     });
   };
 
-  const rootStyle = { '--accent': accent, transform: `translate(-50%, -50%) scale(${scale})` } as CSSProperties;
+  const rootStyle = { transform: `translate(-50%, -50%) scale(${scale})` } as CSSProperties;
 
   return (
     <div className={s.backdrop}>
       <div className={s.root} style={rootStyle}>
-        <div className={s.ghost} key={`ghost-${category}`}>
-          {title}
+        <div className={s.beams}>
+          <span />
+          <span />
+          <span />
+          <span />
         </div>
-        <div className={s.slash} />
-        <div className={s.slashThin} />
 
         <header className={s.head}>
           <div className={s.brand}>
-            <b>Shop</b>
-            <span>{winCoins > 0 ? `Win a ranked match for ${num(winCoins)} coins` : 'Spend your coins'}</span>
+            <BrandMark className={s.logo} />
+            <div>
+              <b>{brand.name || t('Shop')}</b>
+              {brand.name && <span>{t('Shop')}</span>}
+            </div>
           </div>
           <div className={s.wallet}>
-            <span>Coins</span>
+            <Coin size={38} />
             <strong>{num(balance)}</strong>
+            <span>{t('Coins')}</span>
           </div>
           <button type="button" className={s.close} onClick={() => call('shop', 'close')}>
             ESC
@@ -366,30 +398,42 @@ export function ShopApp({ payload }: { payload: unknown }) {
               key={tab.key}
               type="button"
               className={`${s.tab} ${tab.key === category ? s.tabOn : ''}`}
+              style={{ width: 460 - i * 12 }}
               onClick={() => switchTo(tab.key)}
               onMouseEnter={() => playSound('hover')}
             >
-              <i>{String(i + 1).padStart(2, '0')}</i>
+              <Icon name={TAB_ICON[tab.key] ?? 'sparkle'} size={34} />
               <b>{tab.label}</b>
               <em>
                 {tab.key === TOP
-                  ? `${top.length} players`
-                  : `${view.items.filter((x) => x.category === tab.key && x.owned).length}/${view.items.filter((x) => x.category === tab.key).length}`}
+                  ? ''
+                  : String(view.items.filter((x) => x.category === tab.key).length).padStart(2, '0')}
               </em>
             </button>
           ))}
+          {winCoins > 0 && (
+            <p className={s.tip}>
+              {isAr()
+                ? `فز بمباراة مصنفة واكسب ${num(winCoins)} عملة`
+                : `Win a ranked match for ${num(winCoins)} coins`}
+            </p>
+          )}
         </nav>
 
         {category === TOP ? (
           <section className={s.board} key="board">
-            <h2>Top coins</h2>
+            <h2>{t('Top coins')}</h2>
             <p>
-              {place
-                ? `You are #${place} with ${num(view.earned)} coins earned`
-                : `You earned ${num(view.earned)} coins so far`}
+              {isAr()
+                ? place
+                  ? `مركزك #${place} وجمعت ${num(view.earned)} عملة`
+                  : `جمعت ${num(view.earned)} عملة للحين`
+                : place
+                  ? `You are #${place} with ${num(view.earned)} coins earned`
+                  : `You earned ${num(view.earned)} coins so far`}
             </p>
             <ol>
-              {top.length === 0 && <li className={s.boardEmpty}>No one is on the board yet</li>}
+              {top.length === 0 && <li className={s.boardEmpty}>{t('No one is on the board yet')}</li>}
               {top.map((row, i) => (
                 <li key={row.id} className={i < 3 ? s.boardHot : undefined} style={{ animationDelay: `${i * 0.04}s` }}>
                   <i>{String(i + 1).padStart(2, '0')}</i>
@@ -403,9 +447,8 @@ export function ShopApp({ payload }: { payload: unknown }) {
           <>
             <section className={s.stage} key={`stage-${current.key}`}>
               <div className={s.podium}>
-                <span className={s.ringOuter} />
-                <span className={s.ringMid} />
-                <span className={s.ringInner} />
+                <span />
+                <span />
               </div>
               <div className={s.art}>
                 <Art item={current} name={view.name} />
@@ -413,16 +456,20 @@ export function ShopApp({ payload }: { payload: unknown }) {
             </section>
 
             <section className={s.info} key={`info-${current.key}`}>
-              <span className={s.kicker}>{title}</span>
-              <h1 style={{ fontSize: titleSize(current.label) }}>{current.label}</h1>
-              <p>{current.description}</p>
+              <span className={s.kicker}>
+                <i />
+                {SINGULAR[category] ? t(SINGULAR[category]) : title}
+              </span>
+              <h1 style={{ fontSize: titleSize(local(current, 'label')) }}>{local(current, 'label')}</h1>
+              <p>{local(current, 'description')}</p>
               <div className={s.price}>
                 {current.owned ? (
-                  <strong className={s.ownedMark}>{current.equipped ? 'Equipped' : 'Owned'}</strong>
+                  <strong className={s.ownedMark}>{t(current.equipped ? 'Equipped' : 'Owned')}</strong>
                 ) : (
                   <>
+                    <Coin size={42} />
                     <strong>{num(current.price)}</strong>
-                    <span>coins</span>
+                    <span>{t('coins')}</span>
                   </>
                 )}
               </div>
@@ -433,7 +480,7 @@ export function ShopApp({ payload }: { payload: unknown }) {
                   disabled={sending}
                   onClick={toggleEquip}
                 >
-                  <b>{current.equipped ? 'Unequip' : 'Equip'}</b>
+                  <b>{t(current.equipped ? 'Unequip' : 'Equip')}</b>
                 </button>
               ) : (
                 <button
@@ -445,15 +492,44 @@ export function ShopApp({ payload }: { payload: unknown }) {
                   onPointerLeave={stopHold}
                 >
                   <span className={s.actionFill} />
-                  <b>{missing > 0 ? `Need ${num(missing)} more` : holding ? 'Keep holding' : 'Hold to buy'}</b>
+                  <b>
+                    {missing === 0 && (
+                      <svg
+                        width="38"
+                        height="38"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.9"
+                      >
+                        <path
+                          d="M2.5 4h3l2.3 10.5h10.4L20.5 7H6.4M9 19.5h.01M17 19.5h.01"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    )}
+                    {missing > 0
+                      ? isAr()
+                        ? `تحتاج ${num(missing)} زيادة`
+                        : `Need ${num(missing)} more`
+                      : t(holding ? 'Keep holding' : 'Purchase')}
+                  </b>
                 </button>
               )}
               <div className={s.note}>
                 {error && <em className={s.noteError}>{error}</em>}
-                {bought && <em className={s.noteGood}>{bought} is yours</em>}
+                {bought && <em className={s.noteGood}>{isAr() ? `${bought} صار لك` : `${bought} is yours`}</em>}
+                {!error && !bought && canBuy && <em className={s.noteHint}>{t('Hold the button to confirm')}</em>}
               </div>
             </section>
 
+            <button type="button" className={`${s.arrow} ${s.arrowLeft}`} onClick={() => step(-1)}>
+              <Icon name="chevronLeft" size={40} />
+            </button>
+            <button type="button" className={`${s.arrow} ${s.arrowRight}`} onClick={() => step(1)}>
+              <Icon name="chevronRight" size={40} />
+            </button>
             <div className={s.strip} ref={strip}>
               {items.map((item, i) => (
                 <button
@@ -469,9 +545,10 @@ export function ShopApp({ payload }: { payload: unknown }) {
                     <span className={s.cardArt}>
                       <Art item={item} name={view.name} small />
                     </span>
-                    <b>{item.label}</b>
+                    <b>{local(item, 'label')}</b>
                     <em className={item.equipped ? s.tagOn : item.owned ? s.tagOwned : undefined}>
-                      {item.equipped ? 'Equipped' : item.owned ? 'Owned' : num(item.price)}
+                      {!item.owned && <Coin size={18} />}
+                      {item.equipped ? t('Equipped') : item.owned ? t('Owned') : num(item.price)}
                     </em>
                   </span>
                 </button>
@@ -481,7 +558,7 @@ export function ShopApp({ payload }: { payload: unknown }) {
         ) : (
           <section className={s.board}>
             <h2>{title}</h2>
-            <p>Nothing here yet</p>
+            <p>{t('Nothing here yet')}</p>
           </section>
         )}
       </div>

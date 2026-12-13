@@ -96,15 +96,6 @@ end)
 RegisterCommand('shop', function()
     CreateThread(open)
 end, false)
-RegisterCommand('+mp_shop', function()
-    if isOpen then
-        close()
-    else
-        CreateThread(open)
-    end
-end, false)
-RegisterCommand('-mp_shop', function() end, false)
-RegisterKeyMapping('+mp_shop', 'Open coin shop', 'keyboard', cfg.Key)
 
 AddEventHandler('onResourceStop', function(resource)
     if resource == GetCurrentResourceName() and isOpen then

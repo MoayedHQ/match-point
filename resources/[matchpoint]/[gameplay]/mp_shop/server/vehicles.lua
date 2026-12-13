@@ -65,6 +65,8 @@ MP.callback.register('mp_shop:cars', { rate = { 5, 1 } }, function(src)
             key = key,
             label = item.label,
             description = item.description,
+            labelAr = item.labelAr,
+            descriptionAr = item.descriptionAr,
             price = item.price,
             owned = ShopOwns(src, key),
         }

@@ -84,6 +84,8 @@ local function view(src)
             category = item.category,
             label = item.label,
             description = item.description,
+            labelAr = item.labelAr,
+            descriptionAr = item.descriptionAr,
             price = item.price,
             color = item.color,
             icon = item.icon,

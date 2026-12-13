@@ -218,6 +218,9 @@ end
 exports('Credit', function(accountId, amount, reason, reference)
     return Coins.add(accountId, amount, tostring(reason or 'server'), reference, GetInvokingResource())
 end)
+exports('Take', function(accountId, amount, reason, actorName)
+    return Coins.take(accountId, amount, tostring(reason or 'server'), actorName or GetInvokingResource())
+end)
 exports('GetBalance', function(accountId)
     local wallet = readWallet(accountId)
     return wallet and wallet.balance or nil
