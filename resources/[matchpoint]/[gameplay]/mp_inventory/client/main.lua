@@ -20,6 +20,8 @@ local function itemCatalog()
             weight = def.weight,
             stack = def.stack == true,
             description = def.description,
+            labelAr = def.labelAr,
+            descriptionAr = def.descriptionAr,
             usable = def.use ~= nil or def.weapon ~= nil,
             image = def.image or (name .. '.png'),
         }

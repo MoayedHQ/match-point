@@ -1,10 +1,10 @@
 :root {
-  --accent: #ff3f14;
-  --accent-hover: #ff6a3d;
-  --accent-rgb: 255, 63, 20;
-  --accent-soft: rgba(255, 63, 20, 0.14);
+  --accent: #e6192e;
+  --accent-hover: #ff3548;
+  --accent-rgb: 230, 25, 46;
+  --accent-soft: rgba(230, 25, 46, 0.14);
   --accent-glow: transparent;
-  --accent-contrast: #0a0a0b;
+  --accent-contrast: #ffffff;
 
   --bg-rgb: 10, 10, 11;
   --surface-rgb: 19, 19, 21;
@@ -38,7 +38,7 @@
   --radius: 0;
   --radius-lg: 0;
 
-  --font: 'Barlow Semi Condensed', 'Bahnschrift', 'Segoe UI', sans-serif;
+  --font: 'Barlow Semi Condensed', 'Cairo', 'Bahnschrift', 'Segoe UI', sans-serif;
   --mono: 'Cascadia Mono', 'Consolas', monospace;
 
   --ease: cubic-bezier(0.16, 1, 0.3, 1);

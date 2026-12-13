@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { call, subscribe } from '../../core/nui';
 import { playSound } from '../../core/audio';
 import { Icon } from '../../components/Icon';
+import { local, t, useLang } from '../../core/i18n';
 import { HOTBAR_SLOTS, imageFor, kg, meta, type Catalog, type Inventory, type Item } from './types';
 import styles from './inventory.module.css';
 
@@ -42,7 +43,7 @@ const ERRORS: Record<string, string> = {
 };
 
 function errorText(code?: string) {
-  return (code && ERRORS[code]) ?? `Action failed${code ? ` (${code})` : ''}`;
+  return code && ERRORS[code] ? t(ERRORS[code]) : `${t('Action failed')}${code ? ` (${code})` : ''}`;
 }
 
 function ItemImage({ src }: { src: string }) {
@@ -59,6 +60,7 @@ function ItemImage({ src }: { src: string }) {
 
 export function InventoryApp({ payload }: { payload: unknown }) {
   const open = payload as OpenPayload;
+  useLang();
   const [player, setPlayer] = useState<Inventory>(open.inventory);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hover, setHover] = useState<{ item: Item; x: number; y: number } | null>(null);
@@ -170,7 +172,7 @@ export function InventoryApp({ payload }: { payload: unknown }) {
             {item.count > 1 && <span className={styles.count}>{item.count}</span>}
             <ItemImage src={imageFor(catalog, item.name, base)} />
             {typeof m.ammo === 'number' && <span className={styles.ammo}>{m.ammo as number}</span>}
-            <div className={styles.slotLabel}>{def?.label ?? item.name}</div>
+            <div className={styles.slotLabel}>{def ? local(def, 'label') : item.name}</div>
           </>
         )}
       </div>
@@ -186,24 +188,28 @@ export function InventoryApp({ payload }: { payload: unknown }) {
     <div className={styles.root}>
       <section className={styles.panel}>
         <header className={styles.head}>
-          <div className={styles.title}>
-            <span>Match Point</span>
-            <b>Inventory</b>
-          </div>
-          <div className={styles.headRight}>
-            <div className={styles.weight}>
-              <b>{kg(player.weight)}</b>
-              <span>/ {kg(player.maxWeight)} kg</span>
-            </div>
-            <button type="button" className={styles.close} title="Close" onClick={() => call('inventory', 'close')}>
-              <Icon name="x" size={15} />
-            </button>
-          </div>
+          <h2>{t('Inventory')}</h2>
+          <b className={styles.weight}>
+            {kg(player.weight)}
+            <small>
+              / {kg(player.maxWeight)} {t('kg')}
+            </small>
+          </b>
         </header>
         <div className={styles.weightBar}>
-          <span style={{ width: `${ratio * 100}%` }} className={ratio > 0.9 ? styles.weightFull : ''} />
+          <i style={{ width: `${ratio * 100}%` }} className={ratio > 0.9 ? styles.weightFull : ''} />
         </div>
-        <div className={styles.grid}>{Array.from({ length: player.slots }, (_, i) => renderSlot(i + 1))}</div>
+        <div className={styles.body}>
+          <div className={styles.quick}>
+            {Array.from({ length: Math.min(HOTBAR_SLOTS, player.slots) }, (_, i) => renderSlot(i + 1))}
+          </div>
+          <span className={styles.divider} />
+          <div className={styles.pack}>
+            {Array.from({ length: Math.max(0, player.slots - HOTBAR_SLOTS) }, (_, i) =>
+              renderSlot(i + HOTBAR_SLOTS + 1),
+            )}
+          </div>
+        </div>
       </section>
 
       {error && <div className={styles.error}>{error}</div>}
@@ -216,16 +222,18 @@ export function InventoryApp({ payload }: { payload: unknown }) {
 
       {hover && !drag?.moved && (
         <div className={styles.tooltip} style={{ left: hover.x + 18, top: hover.y + 18 }}>
-          <strong>{hoverDef?.label ?? hover.item.name}</strong>
-          {hoverDef?.description && <p>{hoverDef.description}</p>}
+          <strong>{hoverDef ? local(hoverDef, 'label') : hover.item.name}</strong>
+          {hoverDef?.description && <p>{local(hoverDef, 'description')}</p>}
           <div className={styles.tooltipMeta}>
-            <span>Weight</span>
-            <span>{kg((hoverDef?.weight ?? 0) * hover.item.count)}kg</span>
-            <span>Count</span>
+            <span>{t('Weight')}</span>
+            <span>
+              {kg((hoverDef?.weight ?? 0) * hover.item.count)} {t('kg')}
+            </span>
+            <span>{t('Count')}</span>
             <span>{hover.item.count}</span>
             {hoverMeta.map(([k, v]) => (
               <span key={k} className={styles.metaRow}>
-                <span>{k}</span>
+                <span>{t(k)}</span>
                 <span>{String(v)}</span>
               </span>
             ))}

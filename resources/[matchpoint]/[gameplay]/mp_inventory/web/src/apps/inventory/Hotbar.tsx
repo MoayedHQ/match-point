@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { subscribe } from '../../core/nui';
+import { local, useLang } from '../../core/i18n';
 import { HOTBAR_SLOTS, imageFor, type Catalog, type Item } from './types';
 import styles from './inventory.module.css';
 
@@ -11,6 +12,7 @@ interface HotbarPayload {
 }
 
 export function Hotbar() {
+  useLang();
   const [data, setData] = useState<HotbarPayload | null>(null);
   const [visible, setVisible] = useState(false);
   const timer = useRef<number | null>(null);
@@ -41,7 +43,7 @@ export function Hotbar() {
               <>
                 {item.count > 1 && <span className={styles.count}>{item.count}</span>}
                 <img className={styles.image} src={imageFor(data.catalog, item.name, data.imagePath)} alt="" />
-                <div className={styles.slotLabel}>{def?.label ?? item.name}</div>
+                <div className={styles.slotLabel}>{def ? local(def, 'label') : item.name}</div>
               </>
             )}
           </div>

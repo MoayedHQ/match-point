@@ -16,6 +16,8 @@ export interface Inventory {
 
 export interface ItemDef {
   label: string;
+  labelAr?: string;
+  descriptionAr?: string;
   weight: number;
   stack: boolean;
   description?: string;
