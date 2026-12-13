@@ -182,21 +182,6 @@ local function startShowcase(key)
     end
     
     editor.showcase = { key = key, entry = entry }
-    local ped = PlayerPedId()
-    ClearPedTasks(ped)
-    if entry.anim then
-        local dict, name, flag = entry.anim[1], entry.anim[2], entry.anim[3] or 49
-        RequestAnimDict(dict)
-        local started = GetGameTimer()
-        CreateThread(function()
-            while not HasAnimDictLoaded(dict) and GetGameTimer() - started < 1000 do
-                Wait(0)
-            end
-            if HasAnimDictLoaded(dict) and editor and editor.showcase and editor.showcase.key == key then
-                TaskPlayAnim(ped, dict, name, 8.0, -8.0, -1, flag, 0.0, false, false, false)
-            end
-        end)
-    end
 end
 
 local function driveShowcase(session)
