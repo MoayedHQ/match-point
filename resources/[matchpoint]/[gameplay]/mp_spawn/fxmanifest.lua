@@ -4,7 +4,7 @@ lua54('yes')
 
 name('mp_spawn')
 author('Match Point')
-version('1.1.0')
+version('1.2.0')
 description('Match Point spawning, respawning and first-join flow')
 
 dependencies({

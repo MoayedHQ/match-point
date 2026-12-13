@@ -25,10 +25,11 @@
         --accent: #e6192e;
         --accent-light: #ff3548;
         --accent-deep: #8c0d1b;
-        --bg: #0d0c0e;
+        --bg: #000;
         --text: #f5f5f5;
         --muted: #b3b0b4;
-        --faint: #777378;
+        --faint: #6f6b70;
+        --bar: 13vh;
       }
       * {
         box-sizing: border-box;
@@ -40,442 +41,347 @@
         width: 100%;
         height: 100%;
         overflow: hidden;
-        background: var(--bg);
+        background: #000;
         color: var(--text);
         font-family: 'Barlow Condensed', 'Cairo', 'Segoe UI', Tahoma, sans-serif;
         font-weight: 700;
         user-select: none;
         cursor: none;
       }
-      #photo,
-      #glow,
-      #beams,
-      #sparks,
-      #vignette {
-        position: absolute;
+      .layer {
+        position: fixed;
         inset: 0;
-        width: 100%;
-        height: 100%;
+        pointer-events: none;
       }
       #photo {
-        display: none;
-        background: center / cover no-repeat;
-        opacity: 0.5;
-        animation: drift 40s ease-in-out infinite alternate;
+        background: #0d0c0e center / cover no-repeat;
+        opacity: 0;
+        animation:
+          fadein 2.4s ease 0.3s forwards,
+          camera 40s ease-in-out infinite alternate;
       }
-      #glow {
-        background: radial-gradient(60vh 46vh at 50% 44%, rgba(230, 25, 46, 0.16), rgba(13, 12, 14, 0) 70%);
-        animation: breathe 6s ease-in-out infinite;
-      }
-      #beams {
-        overflow: hidden;
-      }
-      #beams i {
-        position: absolute;
-        top: -30vh;
-        height: 160vh;
-        background: linear-gradient(
-          180deg,
-          rgba(230, 25, 46, 0) 0%,
-          var(--accent) 35%,
-          var(--accent-deep) 70%,
-          rgba(230, 25, 46, 0) 100%
-        );
-        transform: rotate(38deg);
-        animation: slide linear infinite;
-      }
-      #beams i:nth-child(1) {
-        left: 12vw;
-        width: 9vh;
-        opacity: 0.22;
-        animation-duration: 16s;
-      }
-      #beams i:nth-child(2) {
-        left: 24vw;
-        width: 1.2vh;
-        opacity: 0.3;
-        animation-duration: 11s;
-        animation-delay: -4s;
-      }
-      #beams i:nth-child(3) {
-        left: 66vw;
-        width: 14vh;
-        opacity: 0.16;
-        animation-duration: 20s;
-        animation-delay: -9s;
-      }
-      #beams i:nth-child(4) {
-        left: 80vw;
-        width: 2vh;
-        opacity: 0.28;
-        animation-duration: 13s;
-        animation-delay: -2s;
-      }
-      #beams i:nth-child(5) {
-        left: 46vw;
-        width: 0.5vh;
-        opacity: 0.22;
-        animation-duration: 9s;
-        animation-delay: -6s;
-      }
-      #word {
-        position: absolute;
-        left: 0;
-        bottom: 12vh;
-        color: transparent;
-        font-family: 'Anton', Impact, sans-serif;
-        font-size: 62vh;
-        font-weight: 400;
-        line-height: 0.8;
-        white-space: nowrap;
-        -webkit-text-stroke: 0.2vh rgba(245, 245, 245, 0.035);
-        animation: marquee 60s linear infinite;
+      #pulse {
+        background: radial-gradient(ellipse 60% 50% at 50% 55%, rgba(230, 25, 46, 0.1), rgba(230, 25, 46, 0) 70%);
+        mix-blend-mode: screen;
+        animation: pulse 5s ease-in-out infinite;
       }
       #vignette {
         background:
-          linear-gradient(to top, var(--bg) 0%, rgba(13, 12, 14, 0) 34%),
-          radial-gradient(ellipse at center, rgba(13, 12, 14, 0) 45%, rgba(8, 7, 9, 0.85) 100%);
+          radial-gradient(ellipse at center, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.75) 100%),
+          linear-gradient(0deg, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0) 38%);
       }
-
-      #center {
-        position: absolute;
-        left: 50%;
-        top: 43%;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        transform: translate(-50%, -50%);
-      }
-      #emblem {
-        position: relative;
-        width: 34vh;
-        height: 34vh;
-        animation: rise 1s cubic-bezier(0.16, 1, 0.3, 1) both;
-      }
-      #emblem svg {
-        position: absolute;
-        inset: 0;
+      #embers,
+      #grain {
         width: 100%;
         height: 100%;
-        overflow: visible;
       }
-      #spinA {
-        transform-origin: 200px 200px;
-        animation: spin 14s linear infinite;
+      #grain {
+        opacity: 0.07;
+        mix-blend-mode: overlay;
       }
-      #spinB {
-        transform-origin: 200px 200px;
-        animation: spin 22s linear infinite reverse;
+
+      #shade {
+        background:
+          linear-gradient(90deg, rgba(0, 0, 0, 0.72) 0%, rgba(0, 0, 0, 0) 34%, rgba(0, 0, 0, 0) 66%, rgba(0, 0, 0, 0.72) 100%),
+          linear-gradient(180deg, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0) 22%);
       }
-      #mark {
-        position: absolute;
-        inset: 0;
+      #brand {
+        position: fixed;
+        top: 6vh;
+        left: 6vw;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        gap: 1.1vh;
+        font-family: 'Anton', Impact, sans-serif;
+        font-size: 4vh;
+        font-weight: 400;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        opacity: 0;
+        animation: show 1s ease 1.3s forwards;
+      }
+      #mono {
         display: flex;
         align-items: center;
         justify-content: center;
-        padding-right: 1.4vh;
-        font-size: 15vh;
-        font-style: italic;
-        line-height: 1;
-        letter-spacing: -0.06em;
-        animation: pulse 3.2s ease-in-out infinite;
+        min-width: 5vh;
+        height: 5vh;
+        padding: 0 1vh;
+        margin-right: 0.8vh;
+        background: var(--accent);
+        transform: skewX(-12deg);
+        font-size: 2.8vh;
       }
-      #mark b:last-child {
+      #mono b {
+        font-weight: 400;
+        transform: skewX(12deg);
+      }
+      #brand span:last-child {
         color: var(--accent);
-      }
-      #title {
-        margin-top: 3.4vh;
-        overflow: hidden;
-        font-size: 6.4vh;
-        font-style: italic;
-        line-height: 1.05;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        white-space: nowrap;
-      }
-      #title span {
-        display: inline-block;
-        padding: 0 0.6vh;
-        animation: reveal 1.1s cubic-bezier(0.16, 1, 0.3, 1) both;
-      }
-      #title span:last-child {
-        color: var(--accent);
-        animation-duration: 1.4s;
-      }
-      #rule {
-        position: relative;
-        width: 30vh;
-        height: 0.3vh;
-        margin-top: 1.6vh;
-        overflow: hidden;
-        background: rgba(245, 245, 245, 0.08);
-      }
-      #rule::after {
-        content: '';
-        position: absolute;
-        top: 0;
-        bottom: 0;
-        width: 40%;
-        background: linear-gradient(90deg, transparent, var(--accent-light), transparent);
-        animation: scan 2.4s ease-in-out infinite;
-      }
-      #tip {
-        height: 3vh;
-        margin-top: 2.2vh;
-        color: var(--muted);
-        font-size: 2.2vh;
-        letter-spacing: 0.16em;
-        text-transform: uppercase;
-        transition:
-          opacity 0.5s ease,
-          transform 0.5s ease;
-      }
-      #tip.out {
-        opacity: 0;
-        transform: translateY(0.8vh);
       }
 
-      #foot {
+      #mid {
+        perspective: 110vh;
+        opacity: 0;
+        animation:
+          fadein 2s ease 1s forwards,
+          cameraMid 40s ease-in-out infinite alternate;
+      }
+      .wall {
         position: absolute;
-        left: 6vw;
-        right: 6vw;
-        bottom: 7vh;
-        animation: rise 1.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+        top: 52%;
+        transform-style: preserve-3d;
       }
-      #line {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        margin-bottom: 1.6vh;
+      #left {
+        left: 7vw;
+        transform: translateY(-50%) rotateY(24deg);
+        transform-origin: left center;
+        animation: swayL 12s ease-in-out infinite alternate;
       }
-      #status {
+      #right {
+        right: 7vw;
+        width: 34vh;
+        transform: translateY(-50%) rotateY(-24deg);
+        transform-origin: right center;
+        animation: swayR 12s ease-in-out infinite alternate;
+      }
+      #stageSmall {
         display: flex;
         align-items: center;
         gap: 1.4vh;
-        font-size: 2.3vh;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-      }
-      #status i {
-        width: 1vh;
-        height: 1vh;
-        background: var(--accent);
-        transform: skewX(-24deg);
-        animation: blink 1.1s steps(2, start) infinite;
-      }
-      #dots::after {
-        content: '';
-        animation: dots 1.6s steps(4, end) infinite;
-      }
-      #percent {
-        font-size: 6vh;
-        font-style: italic;
-        line-height: 0.9;
-        font-variant-numeric: tabular-nums;
-      }
-      #percent small {
-        color: var(--accent);
-        font-size: 3vh;
-      }
-      #track {
-        position: relative;
-        height: 1.3vh;
-        overflow: hidden;
-        border-radius: 0.3vh;
-        background: #1e1c1f;
-        transform: skewX(-24deg);
-      }
-      #bar {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 0;
-        height: 100%;
-        overflow: hidden;
-        border-radius: 0.3vh;
-        background: linear-gradient(90deg, var(--accent-deep), var(--accent) 60%, var(--accent-light));
-      }
-      #bar::after {
-        content: '';
-        position: absolute;
-        inset: 0;
-        background: repeating-linear-gradient(
-          90deg,
-          rgba(45, 0, 8, 0.38) 0,
-          rgba(45, 0, 8, 0.38) 1.2vh,
-          transparent 1.2vh,
-          transparent 3.6vh
-        );
-        animation: stripes 0.9s linear infinite;
-      }
-      #marks {
-        display: flex;
-        justify-content: space-between;
-        margin-top: 1.2vh;
-        color: var(--faint);
-        font-size: 1.5vh;
+        color: var(--muted);
+        font-size: 2.1vh;
         letter-spacing: 0.3em;
         text-transform: uppercase;
       }
+      #stageSmall b {
+        color: var(--accent);
+      }
+      .numBox {
+        position: relative;
+        margin: 1vh 0 0 -0.6vh;
+      }
+      .num {
+        font-family: 'Anton', Impact, sans-serif;
+        font-size: 30vh;
+        font-weight: 400;
+        line-height: 1;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      .num small {
+        font-size: 0.36em;
+        margin-left: 0.6vh;
+      }
+      #numBack {
+        color: transparent;
+        -webkit-text-stroke: 0.14vh rgba(245, 245, 245, 0.25);
+      }
+      #numFill {
+        position: absolute;
+        left: 0;
+        top: 0;
+        background: linear-gradient(180deg, #ffffff 0%, #ece8ea 60%, #bdb7bb 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 0.5vh 0 rgba(0, 0, 0, 0.5));
+        clip-path: inset(100% 0 0 0);
+        transform: translateZ(3vh);
+      }
+      #line {
+        width: 100%;
+        height: 0.4vh;
+        margin-top: 1.6vh;
+        background: rgba(245, 245, 245, 0.14);
+      }
+      #lineFill {
+        width: 0;
+        height: 100%;
+        background: var(--accent);
+      }
 
-      @keyframes slide {
-        from {
-          transform: translate(-30vh, -24vh) rotate(38deg);
-        }
-        to {
-          transform: translate(30vh, 24vh) rotate(38deg);
-        }
+      #steps {
+        position: relative;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 2vh;
       }
-      @keyframes marquee {
-        from {
-          transform: translateX(0);
-        }
-        to {
-          transform: translateX(-50%);
-        }
+      #track,
+      #trackFill {
+        position: absolute;
+        left: 0.5vh;
+        top: 1.2vh;
+        width: 0.2vh;
+        background: rgba(245, 245, 245, 0.12);
       }
-      @keyframes breathe {
+      #track {
+        bottom: 1.2vh;
+      }
+      #trackFill {
+        height: 0;
+        background: var(--accent);
+        transition: height 1.2s cubic-bezier(0.65, 0, 0.25, 1);
+      }
+      #trackFill::after {
+        content: '';
+        position: absolute;
+        left: 50%;
+        bottom: 0;
+        width: 0.6vh;
+        height: 4vh;
+        transform: translateX(-50%);
+        background: linear-gradient(180deg, rgba(255, 53, 72, 0), var(--accent-light));
+        animation: drip 1.6s ease-in-out infinite;
+      }
+      #steps li {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 1.6vh;
+        color: var(--faint);
+        font-size: 2.4vh;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        transition: color 0.5s ease, transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+      }
+      #steps li i {
+        flex: none;
+        width: 1.2vh;
+        height: 1.2vh;
+        border: 0.2vh solid currentColor;
+        background: #0b0808;
+        transform: rotate(45deg);
+        transition: background 0.5s ease, border-color 0.5s ease;
+      }
+      #steps li.done {
+        color: var(--muted);
+      }
+      #steps li.done i {
+        background: var(--muted);
+      }
+      #steps li.now {
+        color: var(--text);
+        transform: translateX(1.4vh);
+      }
+      #steps li.now i {
+        animation: beat 1.4s ease-in-out infinite;
+      }
+      #steps li.now i {
+        border-color: var(--accent);
+        background: var(--accent);
+      }
+      #tip {
+        margin-top: 4vh;
+        padding-top: 2.4vh;
+        border-top: 1px solid rgba(245, 245, 245, 0.14);
+        color: var(--muted);
+        font-size: 1.9vh;
+        line-height: 1.5;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      #tipText {
+        display: block;
+        transition: opacity 0.6s ease;
+      }
+      #tipText.out {
+        opacity: 0;
+      }
+
+      #fg {
+        background: center / cover no-repeat;
+        opacity: 0;
+        animation:
+          fadein 2.4s ease 0.3s forwards,
+          camera 40s ease-in-out infinite alternate;
+      }
+      @keyframes drip {
         50% {
-          opacity: 0.55;
-          transform: scale(1.08);
+          opacity: 0.25;
         }
       }
-      @keyframes drift {
-        from {
-          transform: scale(1.06) translate(-1%, -1%);
-        }
-        to {
-          transform: scale(1.12) translate(1%, 1%);
+      @keyframes beat {
+        50% {
+          box-shadow: 0 0 0 0.8vh rgba(230, 25, 46, 0);
+          transform: rotate(45deg) scale(1.35);
         }
       }
-      @keyframes spin {
+      @keyframes swayL {
         to {
-          transform: rotate(360deg);
+          transform: translateY(-50%) rotateY(16deg);
+        }
+      }
+      @keyframes swayR {
+        to {
+          transform: translateY(-50%) rotateY(-16deg);
+        }
+      }
+      @keyframes cameraMid {
+        0% {
+          transform: scale(1.02) translate(1.4%, 0.8%);
+        }
+        100% {
+          transform: scale(1.14) translate(-2.4%, -1.4%);
+        }
+      }
+      @keyframes fadein {
+        to {
+          opacity: 1;
+        }
+      }
+      @keyframes camera {
+        0% {
+          transform: scale(1.08) translate(1%, 0.5%);
+        }
+        100% {
+          transform: scale(1.18) translate(-1.5%, -1%);
         }
       }
       @keyframes pulse {
         50% {
-          transform: scale(1.035);
+          opacity: 0.35;
         }
       }
-      @keyframes rise {
-        from {
-          opacity: 0;
-          transform: translateY(3vh);
-        }
-      }
-      @keyframes reveal {
-        from {
-          opacity: 0;
-          transform: translateY(100%) skewX(-12deg);
-        }
-      }
-      @keyframes scan {
-        from {
-          left: -40%;
-        }
+      @keyframes show {
         to {
-          left: 100%;
+          opacity: 1;
         }
       }
       html[lang='ar'] *,
       html[lang='ar'] *::after {
         letter-spacing: 0 !important;
-        font-style: normal !important;
-      }
-      @keyframes blink {
-        50% {
-          opacity: 0.25;
-        }
-      }
-      @keyframes dots {
-        25% {
-          content: '.';
-        }
-        50% {
-          content: '..';
-        }
-        75% {
-          content: '...';
-        }
-      }
-      @keyframes stripes {
-        to {
-          transform: translateX(3.6vh);
-        }
       }
     </style>
   </head>
   <body>
-    <div id="photo"></div>
-    <div id="glow"></div>
-    <div id="beams"><i></i><i></i><i></i><i></i><i></i></div>
-    <div id="word"></div>
-    <canvas id="sparks"></canvas>
-    <div id="vignette"></div>
-
-    <div id="center">
-      <div id="emblem">
-        <svg viewBox="0 0 400 400" fill="none">
-          <circle cx="200" cy="200" r="186" stroke="#f5f5f5" stroke-opacity=".07" stroke-width="2" />
-          <g id="spinA">
-            <circle
-              cx="200"
-              cy="200"
-              r="186"
-              stroke="var(--accent)"
-              stroke-width="5"
-              stroke-linecap="round"
-              stroke-dasharray="210 959"
-            />
-            <circle
-              cx="200"
-              cy="200"
-              r="186"
-              stroke="var(--accent-light)"
-              stroke-width="5"
-              stroke-linecap="round"
-              stroke-dasharray="40 1129"
-              stroke-dashoffset="-620"
-            />
-          </g>
-          <g id="spinB">
-            <circle
-              cx="200"
-              cy="200"
-              r="160"
-              stroke="#f5f5f5"
-              stroke-opacity=".16"
-              stroke-width="2"
-              stroke-dasharray="3 14"
-            />
-          </g>
-          <circle cx="200" cy="200" r="134" stroke="#f5f5f5" stroke-opacity=".08" stroke-width="12" />
-          <circle
-            id="ring"
-            cx="200"
-            cy="200"
-            r="134"
-            stroke="var(--accent)"
-            stroke-width="12"
-            stroke-dasharray="0 842"
-            transform="rotate(-90 200 200)"
-          />
-        </svg>
-        <div id="mark"><b id="markA"></b><b id="markB"></b></div>
+    <div id="photo" class="layer"></div>
+    <div id="pulse" class="layer"></div>
+    <div id="shade" class="layer"></div>
+    <div id="mid" class="layer">
+      <div class="wall" id="left">
+        <div id="stageSmall"><b id="stepNo">01 / 05</b><span id="stageLabel"></span></div>
+        <div class="numBox">
+          <div class="num" id="numBack"><span class="nv">0</span><small>%</small></div>
+          <div class="num" id="numFill"><span class="nv">0</span><small>%</small></div>
+        </div>
+        <div id="line"><div id="lineFill"></div></div>
       </div>
-      <div id="title"><span id="nameFirst"></span><span id="nameSecond"></span></div>
-      <div id="rule"></div>
-      <div id="tip"></div>
+      <div class="wall" id="right">
+        <ul id="steps"><span id="track"></span><span id="trackFill"></span></ul>
+        <div id="tip"><span id="tipText"></span></div>
+      </div>
     </div>
+    <div id="fg" class="layer"></div>
+    <canvas id="embers" class="layer"></canvas>
+    <div id="vignette" class="layer"></div>
+    <canvas id="grain" class="layer"></canvas>
 
-    <div id="foot">
-      <div id="line">
-        <div id="status"><i></i><span id="stage"></span><span id="dots"></span></div>
-        <div id="percent"><span id="number">0</span><small>%</small></div>
-      </div>
-      <div id="track"><div id="bar"></div></div>
-      <div id="marks"><span id="loadingWord">Loading</span><span id="brand"></span></div>
+    <div id="brand">
+      <div id="mono"><b id="monoText"></b></div>
+      <span id="nameFirst"></span><span id="nameSecond"></span>
     </div>
 
     <audio id="music" src="music.ogg" loop autoplay preload="auto"></audio>
@@ -488,7 +394,8 @@
           lang = window.localStorage.getItem('mp_lang') === 'ar' ? 'ar' : 'en';
         } catch (e) {}
         document.documentElement.lang = lang;
-        var labels = (lang === 'ar' && cfg.labelsAr) || cfg.labels || {};
+        var ar = lang === 'ar';
+        var labels = (ar && cfg.labelsAr) || cfg.labels || {};
         var COLOR = /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i;
         var el = function (id) {
           return document.getElementById(id);
@@ -496,17 +403,15 @@
         var str = function (value, fallback) {
           return typeof value === 'string' ? value : fallback;
         };
+        var pad = function (n) {
+          return (n < 10 ? '0' : '') + n;
+        };
 
         var root = document.documentElement.style;
-        [
-          ['accent', '--accent'],
-          ['background', '--bg'],
-          ['text', '--text'],
-        ].forEach(function (pair) {
-          var value = str(cfg[pair[0]], '').trim();
-          if (COLOR.test(value)) root.setProperty(pair[1], value);
-        });
-
+        var accentValue = str(cfg.accent, '').trim();
+        if (COLOR.test(accentValue)) root.setProperty('--accent', accentValue);
+        var textValue = str(cfg.text, '').trim();
+        if (COLOR.test(textValue)) root.setProperty('--text', textValue);
         function rgbOf(color) {
           var ctx = document.createElement('canvas').getContext('2d');
           ctx.fillStyle = color;
@@ -533,53 +438,150 @@
 
         var first = str(cfg.nameFirst, '');
         var second = str(cfg.nameSecond, '');
+        var full = (first + ' ' + second).trim();
         el('nameFirst').textContent = first;
-        el('nameSecond').textContent = second;
-        el('brand').textContent = (first + ' ' + second).trim();
-        document.title = (first + ' ' + second).trim() || 'Loading';
-        el('stage').textContent = str(labels.connecting, 'Connecting');
-        el('loadingWord').textContent = str(labels.loading, 'Loading');
+        el('nameSecond').textContent = second ? ' ' + second : '';
+        document.title = full || 'Loading';
+        var monogram = Array.from(str(cfg.monogram, '').toUpperCase()).slice(0, 3).join('');
+        el('monoText').textContent = monogram;
+        if (!monogram) el('mono').style.display = 'none';
+        if (!monogram && !full) el('brand').style.visibility = 'hidden';
 
-        var monogram = Array.from(str(cfg.monogram, '').toUpperCase()).slice(0, 3);
-        el('markB').textContent = monogram.length > 1 ? monogram.pop() : '';
-        el('markA').textContent = monogram.join('');
-        if (!monogram.length) el('mark').style.display = 'none';
-
-        var word = str(cfg.backgroundWord, '').toUpperCase();
-        el('word').textContent = word ? (word + '  ').repeat(6) : '';
-
-        var image = str(cfg.image, '').trim();
+        var image = str(cfg.image, '').trim() || 'background.jpg';
         if (/^[\w.\- ]+\.(jpe?g|png|webp)$/i.test(image)) {
           var probe = new Image();
           probe.onload = function () {
             el('photo').style.backgroundImage = 'url("' + encodeURI(image) + '")';
-            el('photo').style.display = 'block';
           };
           probe.src = image;
         }
+        var fgImage = str(cfg.foreground, '').trim() || 'foreground.png';
+        if (/^[\w.\- ]+\.(png|webp)$/i.test(fgImage)) {
+          var fgProbe = new Image();
+          fgProbe.onload = function () {
+            el('fg').style.backgroundImage = 'url("' + encodeURI(fgImage) + '")';
+          };
+          fgProbe.src = fgImage;
+        }
 
-        var tipList = lang === 'ar' && Array.isArray(cfg.tipsAr) && cfg.tipsAr.length > 0 ? cfg.tipsAr : cfg.tips;
-        var tips = (Array.isArray(tipList) ? tipList : []).filter(function (t) {
-          return typeof t === 'string' && t.trim();
+        var STEPS = [
+          ['CONNECT', str(labels.connecting, 'Connecting')],
+          ['INIT_BEFORE_MAP_LOADED', str(labels.preparing, 'Preparing game')],
+          ['MAP', str(labels.map, 'Loading map')],
+          ['INIT_AFTER_MAP_LOADED', str(labels.world, 'Loading world')],
+          ['INIT_SESSION', str(labels.session, 'Joining session')],
+        ];
+        var current = -1;
+        var stepItems = STEPS.map(function (stepDef) {
+          var li = document.createElement('li');
+          li.appendChild(document.createElement('i'));
+          li.appendChild(document.createTextNode(stepDef[1]));
+          el('steps').appendChild(li);
+          return li;
         });
-        var tip = el('tip');
-        if (tips.length > 0) {
+        function headline(text, index) {
+          el('stageLabel').textContent = text;
+          el('stepNo').textContent = pad(index) + ' / ' + pad(STEPS.length);
+          for (var i = 0; i < stepItems.length; i++)
+            stepItems[i].className = i < index - 1 ? 'done' : i === index - 1 ? 'now' : '';
+          var active = stepItems[Math.min(index, stepItems.length) - 1];
+          if (active) el('trackFill').style.height = Math.max(0, active.offsetTop + active.offsetHeight / 2 - el('trackFill').offsetTop) + 'px';
+        }
+        function setStep(index) {
+          if (index <= current) return;
+          current = index;
+          headline(STEPS[index][1], index + 1);
+        }
+        setStep(0);
+
+        var tipList = ar && Array.isArray(cfg.tipsAr) && cfg.tipsAr.length > 0 ? cfg.tipsAr : cfg.tips;
+        var tips = (Array.isArray(tipList) ? tipList : []).filter(function (x) {
+          return typeof x === 'string' && x.trim();
+        });
+        var tipText = el('tipText');
+        if (tips.length === 0) {
+          el('tip').style.visibility = 'hidden';
+        } else {
           var tipIndex = 0;
-          tip.textContent = tips[0];
+          tipText.textContent = tips[0];
           var seconds = Number(cfg.tipSeconds);
           if (tips.length > 1)
             setInterval(
               function () {
-                tip.className = 'out';
+                tipText.className = 'out';
                 setTimeout(function () {
                   tipIndex = (tipIndex + 1) % tips.length;
-                  tip.textContent = tips[tipIndex];
-                  tip.className = '';
-                }, 500);
+                  tipText.textContent = tips[tipIndex];
+                  tipText.className = '';
+                }, 600);
               },
               (isFinite(seconds) && seconds >= 2 ? seconds : 5) * 1000,
             );
         }
+
+        var emberCanvas = el('embers');
+        var ectx = emberCanvas.getContext('2d');
+        var grainCanvas = el('grain');
+        var gctx = grainCanvas.getContext('2d');
+        var W = 0;
+        var H = 0;
+        function resize() {
+          W = emberCanvas.width = window.innerWidth;
+          H = emberCanvas.height = window.innerHeight;
+          grainCanvas.width = Math.ceil(W / 3);
+          grainCanvas.height = Math.ceil(H / 3);
+        }
+        resize();
+        window.addEventListener('resize', resize);
+
+        var embers = [];
+        function spawn(anywhere) {
+          var k = H / 1080;
+          return {
+            x: Math.random() * W,
+            y: anywhere ? Math.random() * H : H + 10,
+            r: (0.6 + Math.random() * 1.8) * k,
+            vy: (14 + Math.random() * 36) * k,
+            vx: (4 + Math.random() * 18) * k,
+            a: 0.2 + Math.random() * 0.6,
+            p: Math.random() * 6.28,
+          };
+        }
+        for (var e = 0; e < 45; e++) embers.push(spawn(true));
+
+        var grainFrame = 0;
+        var last = performance.now();
+        function frame(now) {
+          var dt = Math.min(0.05, (now - last) / 1000);
+          last = now;
+          ectx.clearRect(0, 0, W, H);
+          for (var i = 0; i < embers.length; i++) {
+            var p = embers[i];
+            p.y -= p.vy * dt;
+            p.x += (p.vx + Math.sin(now / 1000 + p.p) * 10) * dt;
+            if (p.y < -10 || p.x > W + 10) embers[i] = p = spawn(false);
+            var a = p.a * (0.55 + 0.45 * Math.sin(now / 450 + p.p));
+            ectx.fillStyle = 'rgba(' + accent[0] + ',' + accent[1] + ',' + accent[2] + ',' + a.toFixed(3) + ')';
+            ectx.beginPath();
+            ectx.arc(p.x, p.y, p.r, 0, 6.283);
+            ectx.fill();
+          }
+          grainFrame += 1;
+          if (grainFrame % 3 === 0) {
+            var gw = grainCanvas.width;
+            var gh = grainCanvas.height;
+            var img = gctx.createImageData(gw, gh);
+            var d = img.data;
+            for (var j = 0; j < d.length; j += 4) {
+              var v = (Math.random() * 255) | 0;
+              d[j] = d[j + 1] = d[j + 2] = v;
+              d[j + 3] = 255;
+            }
+            gctx.putImageData(img, 0, 0);
+          }
+          requestAnimationFrame(frame);
+        }
+        requestAnimationFrame(frame);
 
         var music = el('music');
         var volume = Number(cfg.musicVolume);
@@ -606,76 +608,21 @@
           window.addEventListener(name, startMusic);
         });
 
-        var canvas = el('sparks');
-        var ctx = canvas.getContext('2d');
-        var sparks = [];
-        var W = 0;
-        var H = 0;
-        function resize() {
-          W = canvas.width = window.innerWidth;
-          H = canvas.height = window.innerHeight;
-        }
-        resize();
-        window.addEventListener('resize', resize);
-        function spawn(anywhere) {
-          return {
-            x: Math.random() * W,
-            y: anywhere ? Math.random() * H : H + 10,
-            size: (0.6 + Math.random() * 2.2) * (H / 1080),
-            vy: (14 + Math.random() * 46) * (H / 1080),
-            vx: (10 + Math.random() * 26) * (H / 1080),
-            alpha: 0.15 + Math.random() * 0.55,
-            phase: Math.random() * 6.28,
-            streak: Math.random() < 0.3,
-          };
-        }
-        for (var i = 0; i < 70; i++) sparks.push(spawn(true));
-        var last = performance.now();
-        function frame(now) {
-          var dt = Math.min(0.05, (now - last) / 1000);
-          last = now;
-          ctx.clearRect(0, 0, W, H);
-          for (var i = 0; i < sparks.length; i++) {
-            var p = sparks[i];
-            p.y -= p.vy * dt;
-            p.x += p.vx * dt;
-            if (p.y < -20 || p.x > W + 20) sparks[i] = p = spawn(false);
-            var a = p.alpha * (0.6 + 0.4 * Math.sin(now / 600 + p.phase));
-            ctx.fillStyle = 'rgba(' + accent[0] + ',' + accent[1] + ',' + accent[2] + ',' + a.toFixed(3) + ')';
-            if (p.streak) {
-              ctx.save();
-              ctx.translate(p.x, p.y);
-              ctx.rotate(-0.9);
-              ctx.fillRect(0, 0, p.size * 9, p.size * 0.7);
-              ctx.restore();
-            } else ctx.fillRect(p.x, p.y, p.size, p.size);
-          }
-          requestAnimationFrame(frame);
-        }
-        requestAnimationFrame(frame);
-
-        var STAGES = {
-          INIT_BEFORE_MAP_LOADED: str(labels.preparing, 'Preparing game'),
-          MAP: str(labels.map, 'Loading map'),
-          INIT_AFTER_MAP_LOADED: str(labels.world, 'Loading world'),
-          INIT_SESSION: str(labels.session, 'Joining session'),
-        };
-        var bar = el('bar');
-        var number = el('number');
-        var stage = el('stage');
-        var ring = el('ring');
-        var LENGTH = 2 * Math.PI * 134;
         var target = 0;
         var shown = 0;
         var running = false;
-
+        var nvs = document.querySelectorAll('.nv');
+        var numFill = el('numFill');
+        var lineFill = el('lineFill');
         function draw(value) {
-          bar.style.width = (value * 100).toFixed(2) + '%';
-          number.textContent = Math.round(value * 100);
-          ring.setAttribute('stroke-dasharray', (LENGTH * value).toFixed(1) + ' ' + LENGTH.toFixed(1));
+          var pct = Math.round(value * 100);
+          for (var i = 0; i < nvs.length; i++) nvs[i].textContent = pct;
+          var top = 100 - (12 + value * 76);
+          numFill.style.clipPath = 'inset(' + top.toFixed(2) + '% 0 0 0)';
+          lineFill.style.width = (value * 100).toFixed(2) + '%';
         }
         function step() {
-          var next = shown + (target - shown) * 0.09;
+          var next = shown + (target - shown) * 0.06;
           if (Math.abs(target - next) < 0.0005) next = target;
           shown = next;
           draw(shown);
@@ -687,7 +634,7 @@
           var value = Math.max(target, Math.min(1, Math.max(0, fraction)));
           if (value === target) return;
           target = value;
-          if (value >= 1) stage.textContent = str(labels.entering, 'Entering');
+          if (value >= 1) headline(str(labels.entering, 'Entering'), STEPS.length);
           if (!running) {
             running = true;
             requestAnimationFrame(step);
@@ -699,8 +646,8 @@
           var data = event.data;
           if (!data || typeof data !== 'object') return;
           if (data.eventName === 'loadProgress') setProgress(data.loadFraction);
-          else if (data.eventName === 'startInitFunctionOrder' && STAGES[data.type] && target < 1)
-            stage.textContent = STAGES[data.type];
+          else if (data.eventName === 'startInitFunctionOrder' && target < 1)
+            for (var i = 0; i < STEPS.length; i++) if (STEPS[i][0] === data.type) setStep(i);
         });
       })();
     </script>
