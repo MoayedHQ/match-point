@@ -43,9 +43,16 @@ local function place(point)
 end
 
 RegisterNetEvent('mp_arenas:goto', function(point)
-    if type(point) == 'table' and point.x then
-        place(point)
+    if type(point) ~= 'table' or type(point.x) ~= 'number' or type(point.y) ~= 'number' or type(point.z) ~= 'number' then
+        return
     end
+    if GetResourceState('mp_spawn') == 'started' then
+        local arena = currentArena(vector3(point.x, point.y, point.z))
+        if exports.mp_spawn:Transfer(point, arena and arena.name or 'Lobby') then
+            return
+        end
+    end
+    place(point)
 end)
 
 local function spreadLights(arena)
