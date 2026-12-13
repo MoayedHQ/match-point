@@ -2,7 +2,6 @@ MPConfig = MPConfig or {}
 
 MPConfig.Radio = {
     Enabled = true,
-    Key = 'F4',
     RequireItem = true,
     Item = 'radio',
     TalkKeyLabel = 'ALT',

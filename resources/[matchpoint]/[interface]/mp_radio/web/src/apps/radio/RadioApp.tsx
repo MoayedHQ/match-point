@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { call, subscribe } from '../../core/nui';
 import { playSound } from '../../core/audio';
+import { isAr, t, useLang } from '../../core/i18n';
 import styles from './radio.module.css';
 
 interface Member {
@@ -56,6 +57,7 @@ function Wave() {
 }
 
 export function RadioApp() {
+  useLang();
   const [radio, setRadio] = useState<RadioState>(EMPTY);
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
@@ -96,7 +98,7 @@ export function RadioApp() {
     if (working) return;
     const tenths = parse(text);
     if (!Number.isFinite(tenths) || tenths < current.min || tenths > current.max) {
-      setError(`${format(current.min)} - ${format(current.max)} only`);
+      setError(`${format(current.min)} - ${format(current.max)} ${t('only')}`);
       playSound('error');
       return;
     }
@@ -108,7 +110,7 @@ export function RadioApp() {
       setDraft(format(tenths));
       playSound('confirm');
     } else {
-      setError(result.error ?? 'Could not join');
+      setError(t(result.error ?? 'Could not join'));
       playSound('error');
     }
   };
@@ -173,7 +175,7 @@ export function RadioApp() {
   const someoneTalking = speakers.length > 0 || radio.talking;
   const editing = open && parse(draft) !== radio.frequency;
   const shown = open ? draft : format(radio.frequency);
-  const speaker = radio.talking ? 'You' : speakers[0]?.name;
+  const speaker = radio.talking ? t('You') : speakers[0]?.name;
 
   if (!open) {
     return (
@@ -194,9 +196,9 @@ export function RadioApp() {
           <div className={styles.screenTop}>
             <span className={styles.status}>
               <i />
-              {connected ? (radio.label ?? (radio.restricted ? 'Restricted' : 'Connected')) : 'Offline'}
+              {connected ? (radio.label ?? t(radio.restricted ? 'Restricted' : 'Connected')) : t('Offline')}
             </span>
-            <span>{connected ? `${radio.members.length} online` : `Vol ${radio.volume}`}</span>
+            <span>{connected ? `${radio.members.length} ${t('online')}` : `${t('Vol')} ${radio.volume}`}</span>
           </div>
           <div className={styles.frequency}>
             <b>
@@ -208,7 +210,14 @@ export function RadioApp() {
           <div className={`${styles.screenFoot} ${error ? styles.footError : ''} ${speaker ? styles.footTalk : ''}`}>
             {speaker && <Wave />}
             <span>
-              {error ?? (speaker ? speaker : connected ? `Hold ${radio.talkKey} to talk` : 'Type a frequency')}
+              {error ??
+                (speaker
+                  ? speaker
+                  : connected
+                    ? isAr()
+                      ? `اضغط ${radio.talkKey} مطولا للكلام`
+                      : `Hold ${radio.talkKey} to talk`
+                    : t('Type a frequency'))}
             </span>
           </div>
         </div>
@@ -216,17 +225,17 @@ export function RadioApp() {
         <div className={styles.controls}>
           <div className={styles.row}>
             <button type="button" onClick={() => volume(-10)}>
-              Vol -
+              {t('Vol')} -
             </button>
             <button type="button" onClick={() => volume(10)}>
-              Vol +
+              {t('Vol')} +
             </button>
           </div>
           <button type="button" className={styles.connect} disabled={busy} onClick={join}>
-            Connect
+            {t('Connect')}
           </button>
           <button type="button" className={styles.leave} disabled={busy || !connected} onClick={leave}>
-            Leave
+            {t('Leave')}
           </button>
         </div>
       </div>

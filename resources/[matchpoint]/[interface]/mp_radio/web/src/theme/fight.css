@@ -8,6 +8,6 @@
   --ember: #ff3f14;
   --blood: #e5260c;
   --steel: #d9dbe0;
-  --f-display: 'Anton', Impact, sans-serif;
-  --f-text: 'Barlow Condensed', 'Bahnschrift', 'Arial Narrow', sans-serif;
+  --f-display: 'Anton', 'Cairo', Impact, sans-serif;
+  --f-text: 'Barlow Condensed', 'Cairo', 'Bahnschrift', 'Arial Narrow', sans-serif;
 }

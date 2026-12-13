@@ -217,18 +217,6 @@ ui:Register('radio', function(action, data)
     return handler(type(data) == 'table' and data or {})
 end)
 
-RegisterCommand('mp_radio', function()
-    if isOpen then
-        close()
-        return
-    end
-    if cfg.RequireItem and MP.callback.await('mp_radio:has') ~= true then
-        MP.notify(REASONS.no_radio, 'error')
-        return
-    end
-    open()
-end, false)
-
 RegisterNetEvent('mp_radio:open', function()
     if GetResourceState('mp_inventory') == 'started' then
         exports.mp_inventory:Close()
@@ -236,8 +224,6 @@ RegisterNetEvent('mp_radio:open', function()
     Wait(200)
     open()
 end)
-
-RegisterKeyMapping('mp_radio', 'Open the radio', 'keyboard', cfg.Key)
 
 RegisterNetEvent('pma-voice:addPlayerToRadio', function(src, name)
     if frequency == 0 or type(src) ~= 'number' then
