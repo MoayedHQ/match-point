@@ -1,9 +1,11 @@
 local cfg = MPConfig.Ranked
 local base = exports.mp_base
 local S = MP.schema
+
 local function started(name)
     return GetResourceState(name) == 'started'
 end
+
 local profiles = Ranked.profiles
 local parties = Ranked.parties
 local partyOf = Ranked.partyOf
@@ -149,25 +151,25 @@ MP.callback.register('mp_ranked:friendRemove', {
     return true, friendsOf(accountId)
 end)
 
-MP.callback.register('mp_ranked:invite', {
-    rate = { 5, 1 },
-    schema = { S.object({ id = S.int(1, 2147483647) }) },
-}, function(src, data)
+local inviteCooldown = {}
+
+local function sendInvite(src, targetAccount)
     local accountId = profiles[src] and profiles[src].accountId
     if not accountId then
         return false, 'loading'
     end
-    local status =
-        DB.scalar('SELECT status FROM mp_friends WHERE account_id = ? AND friend_id = ?', { accountId, data.id })
-    if status ~= 'accepted' then
-        return false, 'not_friends'
+    if not targetAccount then
+        return false, 'player_not_found'
     end
-    local target = base:GetSource(data.id)
+    if targetAccount == accountId then
+        return false, 'cannot_invite_self'
+    end
+    local target = base:GetSource(targetAccount)
     if not target or not profiles[target] then
-        return false, 'friend_offline'
+        return false, 'player_offline'
     end
     if matchOf[target] then
-        return false, 'friend_in_match'
+        return false, 'player_in_match'
     end
     local party = partyFor(src)
     if party.leader ~= src then
@@ -176,12 +178,54 @@ MP.callback.register('mp_ranked:invite', {
     if queued[party.id] then
         return false, 'already_searching'
     end
+    if partyOf[target] == party.id then
+        return false, 'already_in_party'
+    end
     if #party.members >= cfg.MaxPartySize then
         return false, 'party_full'
     end
-    invites[target] = { party = party.id, from = src, expires = os.time() + cfg.InviteSeconds }
-    TriggerClientEvent('mp_ranked:invite', target, { name = nameOf(src), seconds = cfg.InviteSeconds })
+    local now = os.time()
+    local sent = inviteCooldown[src]
+    if not sent then
+        sent = {}
+        inviteCooldown[src] = sent
+    end
+    if sent[targetAccount] and sent[targetAccount] > now then
+        return false, 'invite_cooldown'
+    end
+    local pending = invites[target]
+    if pending and pending.expires >= now and pending.from ~= src then
+        return false, 'player_busy'
+    end
+    sent[targetAccount] = now + (cfg.InviteCooldownSeconds or 20)
+    invites[target] = { party = party.id, from = src, expires = now + cfg.InviteSeconds }
+    TriggerClientEvent(
+        'mp_ranked:invite',
+        target,
+        { name = nameOf(src), avatar = Ranked.avatarOf(src), seconds = cfg.InviteSeconds }
+    )
     return true
+end
+
+AddEventHandler('playerDropped', function()
+    inviteCooldown[source] = nil
+end)
+
+MP.callback.register('mp_ranked:invite', {
+    rate = { 5, 1 },
+    schema = { S.object({ id = S.int(1, 2147483647) }) },
+}, function(src, data)
+    return sendInvite(src, data.id)
+end)
+
+MP.callback.register('mp_ranked:inviteId', {
+    rate = { 3, 1 },
+    schema = { S.object({ text = S.string(1, 32) }) },
+}, function(src, data)
+    if not (profiles[src] and profiles[src].accountId) then
+        return false, 'loading'
+    end
+    return sendInvite(src, resolveAccount(data.text))
 end)
 
 MP.callback.register('mp_ranked:inviteRespond', {

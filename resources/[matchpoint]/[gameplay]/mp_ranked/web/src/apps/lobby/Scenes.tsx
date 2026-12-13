@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { subscribe } from '../../core/nui';
 import { LobbyScene } from './lobby';
 import { MatchScene } from './match';
+import { InviteScene } from './invite';
 import styles from './scene.module.css';
 
 export function LobbyCanvas({ payload }: { payload: unknown }) {
@@ -49,6 +50,18 @@ export function MatchCanvas({ payload }: { payload: unknown }) {
       off();
       scene.dispose();
     };
+  }, [payload]);
+
+  return <canvas ref={canvas} className={styles.canvas} />;
+}
+
+export function InviteCanvas({ payload }: { payload: unknown }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (!canvas.current) return undefined;
+    const scene = new InviteScene(canvas.current, payload);
+    return () => scene.dispose();
   }, [payload]);
 
   return <canvas ref={canvas} className={styles.canvas} />;

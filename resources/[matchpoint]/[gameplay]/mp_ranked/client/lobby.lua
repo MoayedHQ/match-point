@@ -19,6 +19,20 @@ local function blocked()
     return false
 end
 
+local inviteToken = 0
+
+local function hideInvite()
+    inviteToken = inviteToken + 1
+    ui:Close('invite')
+end
+
+local function activeInvite()
+    if pendingInvite and pendingInvite.expiresAt <= GetGameTimer() then
+        pendingInvite = nil
+    end
+    return pendingInvite
+end
+
 local function closeLobby()
     if not Ranked.lobbyOpen then
         return
@@ -36,7 +50,12 @@ local function openLobby()
     if not ok or blocked() then
         return
     end
+    local invite = activeInvite()
+    if invite and type(view) == 'table' then
+        view.invite = { name = invite.name }
+    end
     Ranked.lobbyOpen = true
+    hideInvite()
     FreezeEntityPosition(PlayerPedId(), true)
     ui:Open('lobby', view, { focus = true, cursor = true })
 end
@@ -69,6 +88,10 @@ end
 
 function handlers.invite(data)
     return forward('mp_ranked:invite', { id = data.id })
+end
+
+function handlers.inviteId(data)
+    return forward('mp_ranked:inviteId', { text = tostring(data.text or ''):sub(1, 32) })
 end
 
 function handlers.profile(data)
@@ -130,30 +153,67 @@ RegisterNetEvent('mp_ranked:invite', function(data)
     if type(data) ~= 'table' then
         return
     end
-    pendingInvite = data
-    MP.notify(
-        ('%s invited you to a party. Press %s to respond.'):format(tostring(data.name), cfg.MenuKey),
-        'info',
-        6000
-    )
+    local seconds = math.max(5, math.min(tonumber(data.seconds) or cfg.InviteSeconds, 300))
+    pendingInvite = { name = tostring(data.name or 'Player'), expiresAt = GetGameTimer() + seconds * 1000 }
     if Ranked.lobbyOpen then
-        ui:Send('lobby', 'invite', data)
+        ui:Send('lobby', 'invite', { name = pendingInvite.name, seconds = seconds })
+        return
     end
+    inviteToken = inviteToken + 1
+    local token = inviteToken
+    ui:Open('invite', {
+        name = pendingInvite.name,
+        avatar = type(data.avatar) == 'string' and data.avatar or nil,
+        seconds = seconds,
+        accept = cfg.InviteAcceptKey or 'Y',
+        decline = cfg.InviteDeclineKey or 'U',
+    }, { focus = false })
+    SetTimeout(seconds * 1000, function()
+        if token == inviteToken then
+            pendingInvite = nil
+            ui:Close('invite')
+        end
+    end)
 end)
 
-RegisterCommand('+mp_lobby', function()
-    if Ranked.lobbyOpen then
-        if not Ranked.inMatch then
-            closeLobby()
-        end
-    else
-        CreateThread(openLobby)
+ui:Register('invite', function()
+    return { true }
+end)
+
+local answering = false
+
+local function answerInvite(accept)
+    if answering or Ranked.lobbyOpen or not activeInvite() then
+        return
     end
+    answering = true
+    pendingInvite = nil
+    hideInvite()
+    CreateThread(function()
+        local ok, err = MP.callback.await('mp_ranked:inviteRespond', { accept = accept })
+        answering = false
+        if not accept then
+            MP.notify('Party invite declined', 'info', 3000)
+        elseif ok then
+            MP.notify('You joined the party', 'success', 3000)
+            openLobby()
+        else
+            MP.notify(err == 'party_full' and 'Party is full' or 'Invite expired', 'error', 4000)
+        end
+    end)
+end
+
+RegisterCommand('mp_party_accept', function()
+    answerInvite(true)
 end, false)
 
-RegisterCommand('-mp_lobby', function() end, false)
+RegisterCommand('mp_party_decline', function()
+    answerInvite(false)
+end, false)
 
-RegisterKeyMapping('+mp_lobby', 'Open fight lobby', 'keyboard', cfg.MenuKey)
+RegisterKeyMapping('mp_party_accept', 'Accept party invite', 'keyboard', cfg.InviteAcceptKey or 'Y')
+RegisterKeyMapping('mp_party_decline', 'Decline party invite', 'keyboard', cfg.InviteDeclineKey or 'U')
+
 
 Ranked.closeLobby = closeLobby
 Ranked.openLobby = openLobby

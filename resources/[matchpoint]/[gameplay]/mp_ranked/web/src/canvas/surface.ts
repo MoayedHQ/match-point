@@ -1,3 +1,5 @@
+import { onBrand } from '../core/brand';
+import { onLang } from '../core/i18n';
 import { clamp, clearMeasure, drawText, measure, type Ctx, type TextStyle } from './paint';
 
 export interface Rect {
@@ -70,6 +72,9 @@ export abstract class Surface {
       this.listen(canvas, 'contextmenu', (e) => e.preventDefault());
       this.listen(canvas, 'wheel', (e) => this.onWheel(e as WheelEvent), { passive: false });
     }
+
+    this.cleanup.push(onLang(() => this.refreshFonts()) as () => void);
+    this.cleanup.push(onBrand(() => this.invalidate()));
 
     const set = document.fonts;
     if (set) {

@@ -1,3 +1,4 @@
+import { translate } from '../core/i18n';
 export type Ctx = CanvasRenderingContext2D;
 
 export const C = {
@@ -32,10 +33,13 @@ export const C = {
 };
 
 export const FONT = {
-  display: "'Anton', Impact, 'Segoe UI', Tahoma, sans-serif",
-  cond: "'Barlow Condensed', 'Segoe UI', Tahoma, sans-serif",
-  text: "'Barlow Semi Condensed', 'Segoe UI', Tahoma, sans-serif",
+  display: "'Anton', 'Cairo', Impact, 'Segoe UI', Tahoma, sans-serif",
+  cond: "'Barlow Condensed', 'Cairo', 'Segoe UI', Tahoma, sans-serif",
+  text: "'Barlow Semi Condensed', 'Cairo', 'Segoe UI', Tahoma, sans-serif",
 };
+
+const ARABIC = /[\u0600-\u06ff]/;
+const spaceFor = (value: string, px: number) => (px && ARABIC.test(value) ? 0 : px);
 
 export const font = (weight: number, size: number, family: string) => `${weight} ${size}px ${family}`;
 
@@ -62,7 +66,9 @@ const setSpacing = (ctx: Ctx, px: number) => {
 const widths = new Map<string, number>();
 export const clearMeasure = () => widths.clear();
 
-export function measure(ctx: Ctx, f: string, value: string, spacing = 0) {
+export function measure(ctx: Ctx, f: string, raw: string, rawSpacing = 0) {
+  const value = translate(raw);
+  const spacing = spaceFor(value, rawSpacing);
   const key = `${f}|${spacing}|${value}`;
   const hit = widths.get(key);
   if (hit !== undefined) return hit;
@@ -74,7 +80,8 @@ export function measure(ctx: Ctx, f: string, value: string, spacing = 0) {
   return width;
 }
 
-export function fit(ctx: Ctx, value: string, max: number, f: string, spacing = 0) {
+export function fit(ctx: Ctx, raw: string, max: number, f: string, spacing = 0) {
+  const value = translate(raw);
   if (measure(ctx, f, value, spacing) <= max) return value;
   const chars = Array.from(value);
   let lo = 0;
@@ -97,8 +104,9 @@ export interface TextStyle {
 }
 
 export function drawText(ctx: Ctx, value: string, x: number, y: number, style: TextStyle) {
-  const spacing = style.spacing ?? 0;
-  const shown = style.max !== undefined ? fit(ctx, value, style.max, style.font, spacing) : value;
+  const text = translate(value);
+  const spacing = spaceFor(text, style.spacing ?? 0);
+  const shown = style.max !== undefined ? fit(ctx, text, style.max, style.font, spacing) : text;
   const width = measure(ctx, style.font, shown, spacing);
   ctx.font = style.font;
   setSpacing(ctx, spacing);
@@ -110,7 +118,8 @@ export function drawText(ctx: Ctx, value: string, x: number, y: number, style: T
   return width;
 }
 
-export function wrap(ctx: Ctx, value: string, max: number, f: string) {
+export function wrap(ctx: Ctx, raw: string, max: number, f: string) {
+  const value = translate(raw);
   const lines: string[] = [];
   let line = '';
   for (const word of value.split(/(\s+)/)) {

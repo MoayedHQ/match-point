@@ -156,6 +156,7 @@ local function leaveParty(src)
 end
 
 Ranked.tierOf = tierOf
+Ranked.avatarOf = avatarOf
 Ranked.profileView = profileView
 Ranked.partyFor = partyFor
 Ranked.viewFor = viewFor

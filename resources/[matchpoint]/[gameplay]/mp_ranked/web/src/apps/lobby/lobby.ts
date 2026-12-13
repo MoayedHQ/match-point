@@ -1,6 +1,18 @@
+import { getBrand } from '../../core/brand';
 import { call, type Incoming } from '../../core/nui';
 import { playSound } from '../../core/audio';
-import { C, FONT, clamp, easeOut, font, icon, isRtl, safeColor, type IconName } from '../../canvas/paint';
+import {
+  C as BASE,
+  FONT,
+  clamp,
+  easeOut,
+  font,
+  icon,
+  isRtl,
+  measure,
+  safeColor,
+  type IconName,
+} from '../../canvas/paint';
 import { alpha, emblem, medal, mix } from '../../canvas/emblem';
 import { Surface, tween, type Rect } from '../../canvas/surface';
 import type {
@@ -20,10 +32,33 @@ import type {
   Tier,
   View,
 } from '../../canvas/types';
-import gridUrl from '../../assets/ranked/grid.webp';
-import islandUrl from '../../assets/ranked/island.svg';
 
 type Page = 'ranked' | 'fame' | 'ranks' | 'friends' | 'profile';
+
+const C = {
+  ...BASE,
+  gold: '#E6192E',
+  goldHi: '#FF3548',
+  goldSoft: 'rgba(230, 25, 46, 0.14)',
+  goldLine: 'rgba(255, 53, 72, 0.5)',
+  base: '#0D0C0E',
+  deep: '#0B0A0C',
+  surface: '#262326',
+  card: '#181719',
+  raised: '#1E1C1F',
+  text: '#F5F5F5',
+  ink: '#F5F5F5',
+  soft: 'rgba(245, 245, 245, 0.86)',
+  muted: '#B3B0B4',
+  faint: '#777378',
+  line: 'rgba(255, 255, 255, 0.07)',
+  line2: '#302C30',
+  gain: '#35B87A',
+  loss: '#E6192E',
+  online: '#35B87A',
+  busy: '#E5B454',
+  selection: 'rgba(230, 25, 46, 0.32)',
+};
 
 const ERRORS: Record<string, string> = {
   not_leader: 'Only the party leader can do that',
@@ -40,6 +75,12 @@ const ERRORS: Record<string, string> = {
   friends_full: 'Friend list is full',
   already_added: 'Already in your friend list',
   not_friends: 'Not friends',
+  cannot_invite_self: 'You cannot invite yourself',
+  player_offline: 'Player is offline',
+  player_in_match: 'Player is in a match right now, try again when it ends',
+  player_busy: 'Player already has a pending invite',
+  already_in_party: 'Already in your party',
+  invite_cooldown: 'Invite already sent, wait a moment',
   friend_offline: 'Friend is offline',
   friend_in_match: 'Friend is in a match',
   party_full: 'Party is full',
@@ -158,11 +199,6 @@ const FONTS = [F.hero, F.label, F.body, F.bodyB, F.row, F.sub, F.input];
 const clock = (s: number) =>
   `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.max(0, s) % 60).padStart(2, '0')}`;
 
-interface Images {
-  grid: HTMLImageElement | null;
-  island: HTMLImageElement | null;
-}
-
 export class LobbyScene extends Surface {
   private view: View | null;
   private friends: Friend[];
@@ -193,11 +229,15 @@ export class LobbyScene extends Surface {
   private friendScroll = 0;
   private inputScroll = 0;
   private blinkAt = 0;
+  private askOpen = false;
+  private askAt = 0;
+  private askBusy = false;
   private friendFilter: 'all' | 'online' | 'requests' = 'all';
   private player: PlayerProfile | null = null;
   private profileBusy = false;
   private profileScroll = 0;
   private profileExpand: number | null = null;
+  private profileTab: 'history' | 'highlights' | 'rivals' | 'modes' = 'history';
   private profileBack: Page = 'fame';
   private myVote: string | null = null;
   private votes: Record<string, number> = {};
@@ -215,12 +255,17 @@ export class LobbyScene extends Surface {
       leaderboard?: Ranked[];
       boards?: Partial<Record<BoardKey, Ranked[]>>;
       found?: Found;
+      invite?: { name?: unknown };
     };
     this.view = initial.profile ? (initial as View) : null;
     this.friends = Array.isArray(initial.friends) ? initial.friends : [];
     this.board = Array.isArray(initial.leaderboard) ? initial.leaderboard : [];
     if (initial.boards && typeof initial.boards === 'object') this.boards = initial.boards;
     this.found = initial.found ?? null;
+    if (initial.invite && typeof initial.invite === 'object') {
+      this.invite = String(initial.invite.name ?? '');
+      this.inviteAt = Date.now();
+    }
     if (this.found) this.resetVote(this.found, Date.now());
     if (this.view) {
       this.ratingTo = this.view.profile.rating;
@@ -328,13 +373,22 @@ export class LobbyScene extends Surface {
 
   private onKey(e: KeyboardEvent) {
     if (this.found) return;
+    if (e.key === 'Enter' && this.askOpen) {
+      e.preventDefault();
+      void this.sendInvite();
+      return;
+    }
     if (e.key === 'Enter' && document.activeElement === this.input) {
       e.preventDefault();
       void this.addFriend();
       return;
     }
-    if (e.key !== 'Escape' && e.key !== 'F2') return;
+    if (e.key !== 'Escape') return;
     e.preventDefault();
+    if (e.key === 'Escape' && this.askOpen) {
+      this.closeAsk();
+      return;
+    }
     if (e.key === 'Escape' && this.page === 'profile') {
       this.go(this.profileBack);
       return;
@@ -343,7 +397,8 @@ export class LobbyScene extends Surface {
   }
 
   protected focusAfterDown(zone: { id: string } | null) {
-    if (zone?.id !== 'add:field' && document.activeElement === this.input) this.input.blur();
+    if (zone?.id !== 'add:field' && !zone?.id.startsWith('ask:') && document.activeElement === this.input)
+      this.input.blur();
   }
 
   protected zoom() {
@@ -390,8 +445,188 @@ export class LobbyScene extends Surface {
     }
   }
 
+  private openAsk() {
+    const v = this.view;
+    if (!v || v.search) return;
+    if (!v.party.leader) {
+      playSound('error');
+      this.error = errorText('not_leader');
+      this.errorAt = Date.now();
+      this.invalidate();
+      return;
+    }
+    playSound('select');
+    this.askOpen = true;
+    this.askAt = Date.now();
+    this.input.value = '';
+    this.inputScroll = 0;
+    this.input.focus({ preventScroll: true });
+    this.touch();
+  }
+
+  private closeAsk() {
+    if (!this.askOpen) return;
+    this.askOpen = false;
+    this.input.value = '';
+    this.inputScroll = 0;
+    this.input.blur();
+    this.invalidate();
+  }
+
+  private async sendInvite() {
+    const text = this.input.value.trim().replace(/^#/, '');
+    if (!text || this.askBusy) return;
+    this.askBusy = true;
+    const response = await this.run('inviteId', { text });
+    this.askBusy = false;
+    if (response) {
+      playSound('success');
+      this.closeAsk();
+    } else if (this.askOpen) this.input.focus({ preventScroll: true });
+  }
+
+  private drawAsk(S: Rect, now: number) {
+    const ctx = this.ctx;
+    const t = easeOut(clamp((now - this.askAt) / 200));
+    ctx.save();
+    this.round(S, 22);
+    ctx.clip();
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = t;
+    ctx.filter = `blur(${Math.max(6, Math.round(13 * this.dpr * this.scale))}px)`;
+    ctx.drawImage(this.canvas, 0, 0);
+    ctx.filter = 'none';
+    ctx.restore();
+    ctx.fillStyle = `rgba(13, 12, 14, ${0.5 * t})`;
+    ctx.fillRect(S.x, S.y, S.w, S.h);
+    ctx.restore();
+    this.zone({ id: 'ask:shade', x: S.x, y: S.y, w: S.w, h: S.h, cursor: 'default', click: () => this.closeAsk() });
+
+    const w = 480;
+    const h = 292;
+    const P: Rect = { x: S.x + (S.w - w) / 2, y: S.y + (S.h - h) / 2 + (1 - t) * 12, w, h };
+    const pad = 30;
+    ctx.save();
+    ctx.globalAlpha *= t;
+    ctx.fillStyle = 'rgba(24, 23, 25, 0.94)';
+    this.round(P, 16);
+    ctx.fill();
+    ctx.save();
+    this.round(P, 16);
+    ctx.clip();
+    const wash = ctx.createLinearGradient(0, P.y, 0, P.y + 120);
+    wash.addColorStop(0, 'rgba(69, 10, 18, 0.55)');
+    wash.addColorStop(1, 'rgba(69, 10, 18, 0)');
+    ctx.fillStyle = wash;
+    ctx.fillRect(P.x, P.y, P.w, 120);
+    ctx.restore();
+    ctx.strokeStyle = C.line2;
+    ctx.lineWidth = 1;
+    this.round({ x: P.x + 0.5, y: P.y + 0.5, w: P.w - 1, h: P.h - 1 }, 16);
+    ctx.stroke();
+    this.zone({ id: 'ask:panel', x: P.x, y: P.y, w: P.w, h: P.h, cursor: 'default', click: () => undefined });
+
+    this.text('INVITE PLAYER', P.x + pad, P.y + 46, { font: F.d22, color: C.text, spacing: 1 });
+    this.text('Enter a player ID to send a party invite.', P.x + pad, P.y + 78, { font: F.cardSub, color: C.muted });
+
+    const cs = 32;
+    const cx = P.x + P.w - pad - cs;
+    const cyy = P.y + 30;
+    const closeOn = this.isHover('ask:close');
+    ctx.fillStyle = closeOn ? C.surface : C.raised;
+    this.round({ x: cx, y: cyy, w: cs, h: cs }, 8);
+    ctx.fill();
+    ctx.strokeStyle = closeOn ? C.text : C.muted;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(cx + 11, cyy + 11);
+    ctx.lineTo(cx + cs - 11, cyy + cs - 11);
+    ctx.moveTo(cx + cs - 11, cyy + 11);
+    ctx.lineTo(cx + 11, cyy + cs - 11);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    this.zone({ id: 'ask:close', x: cx, y: cyy, w: cs, h: cs, cursor: 'pointer', click: () => this.closeAsk() });
+
+    const fx = P.x + pad;
+    const fy = P.y + 110;
+    const fw = P.w - pad * 2;
+    const fh = 52;
+    const focused = document.activeElement === this.input;
+    ctx.fillStyle = 'rgba(13, 12, 14, 0.7)';
+    this.round({ x: fx, y: fy, w: fw, h: fh }, 8);
+    ctx.fill();
+    ctx.strokeStyle = focused ? C.goldLine : C.line2;
+    this.round({ x: fx + 0.5, y: fy + 0.5, w: fw - 1, h: fh - 1 }, 8);
+    ctx.stroke();
+    this.text('#', fx + 18, fy + fh / 2 + 1, { font: F.d22, color: focused ? C.goldHi : C.faint });
+    const area: Rect = { x: fx + 42, y: fy + 12, w: fw - 60, h: 28 };
+    const wake = this.field(area, now);
+    this.place(this.input, area);
+    this.zone({
+      id: 'ask:field',
+      x: fx,
+      y: fy,
+      w: fw,
+      h: fh,
+      cursor: 'text',
+      click: () => {
+        this.input.focus({ preventScroll: true });
+        this.touch();
+      },
+    });
+
+    const ready = this.input.value.trim().length > 0 && !this.askBusy;
+    const B: Rect = { x: fx, y: fy + fh + 16, w: fw, h: 52 };
+    const on = ready && this.isHover('ask:send');
+    ctx.save();
+    this.round(B, 8);
+    ctx.clip();
+    if (ready) {
+      const fill = ctx.createLinearGradient(B.x, B.y, B.x + B.w, B.y + B.h);
+      fill.addColorStop(0, on ? '#E6192E' : '#C41024');
+      fill.addColorStop(1, on ? '#A30D20' : '#780B18');
+      ctx.fillStyle = fill;
+      ctx.fillRect(B.x, B.y, B.w, B.h);
+      this.stripes(B, 'rgba(45, 0, 8, 0.38)', 14, 24);
+    } else {
+      ctx.fillStyle = C.raised;
+      ctx.fillRect(B.x, B.y, B.w, B.h);
+    }
+    ctx.restore();
+    ctx.strokeStyle = ready ? C.goldHi : C.line2;
+    this.round({ x: B.x + 0.5, y: B.y + 0.5, w: B.w - 1, h: B.h - 1 }, 8);
+    ctx.stroke();
+    this.text(this.askBusy ? 'SENDING' : 'SEND INVITE', B.x + B.w / 2, B.y + B.h / 2 + 1, {
+      font: F.badge,
+      color: ready ? C.text : C.faint,
+      spacing: 2,
+      align: 'center',
+    });
+    this.zone({
+      id: 'ask:send',
+      x: B.x,
+      y: B.y,
+      w: B.w,
+      h: B.h,
+      cursor: ready ? 'pointer' : 'default',
+      click: () => {
+        void this.sendInvite();
+      },
+    });
+    this.text('ENTER to send   ·   ESC to cancel', P.x + P.w / 2, P.y + P.h - 26, {
+      font: F.sub,
+      color: C.faint,
+      spacing: 1.2,
+      align: 'center',
+    });
+    ctx.restore();
+    return t < 1 ? 0 : wake;
+  }
+
   private go(next: Page) {
     if (next === this.page) return;
+    this.closeAsk();
     playSound('select');
     this.page = next;
     this.pageAt = Date.now();
@@ -423,8 +658,56 @@ export class LobbyScene extends Surface {
     this.invalidate();
   }
 
-  private art(): Images {
-    return { grid: this.image(gridUrl), island: this.image(islandUrl) };
+  private round(r: Rect, radius: number) {
+    const ctx = this.ctx;
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(r.x, r.y, r.w, r.h, radius);
+    else ctx.rect(r.x, r.y, r.w, r.h);
+  }
+
+  private stripes(r: Rect, color: string, right = 60, wide = 34) {
+    const ctx = this.ctx;
+    const lean = r.h * 0.9;
+    for (const [off, w] of [
+      [right + wide + 24, wide],
+      [right, wide * 0.5],
+    ]) {
+      const x = r.x + r.w - off;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x, r.y);
+      ctx.lineTo(x + w, r.y);
+      ctx.lineTo(x + w - lean, r.y + r.h);
+      ctx.lineTo(x - lean, r.y + r.h);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  private streak(x1: number, y1: number, x2: number, y2: number, width: number, peak: number) {
+    const ctx = this.ctx;
+    const fill = ctx.createLinearGradient(x1, y1, x2, y2);
+    fill.addColorStop(0, 'rgba(140, 13, 27, 0)');
+    fill.addColorStop(0.5, `rgba(140, 13, 27, ${peak})`);
+    fill.addColorStop(1, 'rgba(140, 13, 27, 0)');
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.lineTo(x2 + width, y2);
+    ctx.lineTo(x1 + width, y1);
+    ctx.closePath();
+    ctx.fill();
+    const edge = ctx.createLinearGradient(x1, y1, x2, y2);
+    edge.addColorStop(0, 'rgba(230, 25, 46, 0)');
+    edge.addColorStop(0.5, `rgba(230, 25, 46, ${Math.min(1, peak * 1.6)})`);
+    edge.addColorStop(1, 'rgba(230, 25, 46, 0)');
+    ctx.strokeStyle = edge;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(x1 + width, y1);
+    ctx.lineTo(x2 + width, y2);
+    ctx.stroke();
   }
 
   private tiers() {
@@ -457,7 +740,7 @@ export class LobbyScene extends Surface {
       ctx.lineWidth = 1;
       ctx.strokeRect(x + 0.5, y + 0.5, w - 1, 25);
     }
-    const color = kind === 'solid' ? C.base : kind === 'alert' ? C.loss : C.muted;
+    const color = kind === 'solid' ? C.ink : kind === 'alert' ? C.loss : C.muted;
     let tx = x + 12;
     if (glyph) {
       icon(this.ctx, glyph, tx, y + 7, 12, color, 2);
@@ -467,35 +750,39 @@ export class LobbyScene extends Surface {
     return w;
   }
 
-  private sectionHead(title: string, count: string, x: number, y: number, w: number) {
-    let cx = x + this.label(title, x, y, C.muted) + 12;
-    if (count) cx += this.text(count, cx, y, { font: F.d14, color: C.gold, spacing: 0.5 }) + 16;
-    this.ctx.fillStyle = C.line2;
-    this.ctx.fillRect(cx, y, x + w - cx, 1);
-  }
-
   private kicker(value: string, x: number, y: number) {
     this.label(value, x, y, C.gold);
   }
 
-  private backdrop(r: Rect, img: Images) {
+  private backdrop(r: Rect) {
     const ctx = this.ctx;
+    ctx.save();
+    this.round(r, 22);
+    ctx.clip();
     ctx.fillStyle = C.base;
     ctx.fillRect(r.x, r.y, r.w, r.h);
-    if (img.grid) this.cover(img.grid, r, 0.45);
-    if (img.island) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(r.x, r.y, r.w, r.h);
-      ctx.clip();
-      ctx.globalAlpha *= 0.13;
-      const size = Math.min(r.h * 0.95, 760);
-      ctx.drawImage(img.island, r.x + r.w - size + size * 0.22, r.y + r.h - size + size * 0.2, size, size);
-      ctx.restore();
-    }
-    ctx.strokeStyle = 'rgba(236, 236, 236, 0.24)';
+    this.streak(r.x + r.w * 0.3, r.y + r.h * 0.86, r.x + r.w * 0.76, r.y + HEAD_H, 150, 0.34);
+    this.streak(r.x - 60, r.y + r.h * 0.58, r.x + r.w * 0.26, r.y + HEAD_H, 110, 0.3);
+    this.streak(r.x + r.w * 0.74, r.y + r.h, r.x + r.w + 40, r.y + r.h * 0.46, 120, 0.3);
+    const shade = ctx.createRadialGradient(
+      r.x + r.w / 2,
+      r.y + r.h / 2,
+      r.h * 0.4,
+      r.x + r.w / 2,
+      r.y + r.h / 2,
+      r.w * 0.72,
+    );
+    shade.addColorStop(0, 'rgba(5, 4, 5, 0)');
+    shade.addColorStop(1, 'rgba(5, 4, 5, 0.7)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = 'rgba(13, 12, 14, 0.9)';
+    ctx.fillRect(r.x, r.y, r.w, HEAD_H);
+    ctx.restore();
+    ctx.strokeStyle = C.line2;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(r.x + 0.75, r.y + 0.75, r.w - 1.5, r.h - 1.5);
+    this.round({ x: r.x + 0.75, y: r.y + 0.75, w: r.w - 1.5, h: r.h - 1.5 }, 22);
+    ctx.stroke();
   }
 
   private iconButton(
@@ -527,6 +814,7 @@ export class LobbyScene extends Surface {
     ctx.fillRect(0, 0, this.vw, this.vh);
 
     if (this.found) {
+      this.askOpen = false;
       need(this.drawFound(this.found, now));
       return wake;
     }
@@ -539,7 +827,7 @@ export class LobbyScene extends Surface {
     ctx.save();
     ctx.globalAlpha = open;
     ctx.translate(0, (1 - open) * 14);
-    this.backdrop(S, this.art());
+    this.backdrop(S);
     need(this.drawHeader(S, v, now));
     this.drawFooter(S, v, now, need);
 
@@ -558,6 +846,8 @@ export class LobbyScene extends Surface {
     if (this.page === 'profile') need(this.drawProfile(S, now));
     ctx.restore();
 
+    if (this.askOpen && (v.search || this.page !== 'ranked')) this.closeAsk();
+    if (this.askOpen) need(this.drawAsk(S, now));
     need(this.drawToasts(S, v, now));
     ctx.restore();
     return wake;
@@ -567,9 +857,24 @@ export class LobbyScene extends Surface {
     const ctx = this.ctx;
     const p = v.profile;
     const cy = S.y + HEAD_H / 2;
-    emblem(ctx, p.tier, C.gold, S.x + PAD + 22, cy, 46);
-    this.text('MATCH POINT', S.x + PAD + 58, cy - 9, { font: F.d26, color: C.text, spacing: 0.8 });
-    this.text('RANKED ARENA', S.x + PAD + 59, cy + 16, { font: F.small, color: C.gold, spacing: 3.4 });
+    const brand = getBrand();
+    if (brand.enabled) {
+      let bx = S.x + PAD;
+      const img = brand.logo ? this.image(brand.logo) : null;
+      if (img && img.naturalHeight > 0) {
+        const h = 46;
+        const w = Math.min(130, (img.naturalWidth / img.naturalHeight) * h);
+        ctx.drawImage(img, bx, cy - h / 2, w, h);
+        bx += w + 14;
+      }
+      if (brand.name)
+        this.text(brand.name.toUpperCase(), bx, cy + 1, {
+          font: F.d22,
+          color: C.text,
+          spacing: 1,
+          max: S.x + 250 - bx,
+        });
+    }
     ctx.fillStyle = C.line;
     ctx.fillRect(S.x + 270, S.y, 1, HEAD_H);
 
@@ -584,18 +889,25 @@ export class LobbyScene extends Surface {
       const w = 28 + 30 + this.width(F.tab, lab, 2.4) + (badge ? 30 : 0) + 28;
       if (on) {
         const k = easeOut(clamp((now - this.pageAt) / 220));
-        ctx.fillStyle = 'rgba(242, 212, 12, 0.05)';
-        ctx.fillRect(nx, S.y + 1, w, HEAD_H - 1);
-        ctx.fillStyle = C.gold;
-        ctx.fillRect(nx + (w * (1 - k)) / 2, S.y + HEAD_H - 3, w * k, 3);
+        const pill = { x: nx + 10, y: cy - 25, w: w - 20, h: 50 };
+        const fill = ctx.createLinearGradient(pill.x, pill.y, pill.x + pill.w, pill.y + pill.h);
+        fill.addColorStop(0, `rgba(196, 16, 36, ${0.34 * k})`);
+        fill.addColorStop(1, `rgba(120, 11, 24, ${0.2 * k})`);
+        ctx.fillStyle = fill;
+        this.round(pill, 12);
+        ctx.fill();
+        ctx.strokeStyle = alpha(C.goldHi, k);
+        ctx.lineWidth = 1;
+        this.round({ x: pill.x + 0.5, y: pill.y + 0.5, w: pill.w - 1, h: pill.h - 1 }, 12);
+        ctx.stroke();
       }
-      const color = on ? C.gold : hovered ? C.text : C.muted;
-      icon(ctx, item.glyph, nx + 28, cy - 11, 22, color, 2);
+      const color = on || hovered ? C.text : C.muted;
+      icon(ctx, item.glyph, nx + 28, cy - 11, 22, on ? C.goldHi : color, 2);
       const tw = this.text(lab, nx + 58, cy + 1, { font: F.tab, color, spacing: 2.4 });
       if (badge) {
         ctx.fillStyle = C.gold;
         ctx.fillRect(nx + 58 + tw + 10, cy - 10, 20, 20);
-        this.text(String(incoming), nx + 58 + tw + 20, cy + 1, { font: F.button, color: C.base, align: 'center' });
+        this.text(String(incoming), nx + 58 + tw + 20, cy + 1, { font: F.button, color: C.ink, align: 'center' });
       }
       this.zone({ id, x: nx, y: S.y, w, h: HEAD_H, cursor: 'pointer', click: () => this.go(item.key) });
       nx += w;
@@ -699,7 +1011,7 @@ export class LobbyScene extends Surface {
     ctx.fillRect(bx, cy - 18, btnW, 36);
     this.text('ADD', bx + btnW / 2, cy + 1, {
       font: F.button,
-      color: value ? C.base : C.faint,
+      color: value ? C.ink : C.faint,
       spacing: 2.6,
       align: 'center',
     });
@@ -721,8 +1033,10 @@ export class LobbyScene extends Surface {
     ctx.strokeStyle = focused ? C.goldLine : C.line2;
     ctx.strokeRect(fx + 0.5, cy - 17.5, fieldW - 1, 35);
     const area: Rect = { x: fx + 12, y: cy - 14, w: fieldW - 24, h: 28 };
-    need(this.field(area, now));
-    this.place(this.input, area);
+    if (!this.askOpen) {
+      need(this.field(area, now));
+      this.place(this.input, area);
+    }
     this.zone({
       id: 'add:field',
       x: fx,
@@ -825,7 +1139,7 @@ export class LobbyScene extends Surface {
       const yes = this.isHover('invite:yes');
       ctx.fillStyle = yes ? C.goldHi : C.gold;
       ctx.fillRect(x, t.ty + 6, 74, 30);
-      this.text('ACCEPT', x + 37, cy, { font: F.button, color: C.base, spacing: 2.4, align: 'center' });
+      this.text('ACCEPT', x + 37, cy, { font: F.button, color: C.ink, spacing: 2.4, align: 'center' });
       this.zone({
         id: 'invite:yes',
         x,
@@ -958,18 +1272,34 @@ export class LobbyScene extends Surface {
     const barY = bottom - 22 - barH;
     const gap = 14;
     const cardY = top + 64;
-    const cardW = (W - gap * (slots - 1)) / slots;
     const cardH = barY - 18 - cardY;
+    const selfW = 300;
+    const PX = L + selfW + gap;
+    const PW = W - selfW - gap;
+    const colW = PW / Math.max(1, slots - 1);
+    const panel = { x: PX, y: cardY, w: PW, h: cardH };
+    ctx.fillStyle = 'rgba(18, 17, 19, 0.82)';
+    this.round(panel, 16);
+    ctx.fill();
+    ctx.strokeStyle = C.line2;
+    ctx.lineWidth = 1;
+    this.round({ x: PX + 0.5, y: cardY + 0.5, w: PW - 1, h: cardH - 1 }, 16);
+    ctx.stroke();
     for (let i = 0; i < slots; i += 1) {
       const appear = easeOut(clamp((now - this.pageAt - i * 50) / 380));
       if (appear < 1) wake = 0;
       ctx.save();
       ctx.globalAlpha *= appear;
       ctx.translate(0, (1 - appear) * 10);
-      const box = { x: L + i * (cardW + gap), y: cardY, w: cardW, h: cardH };
+      const column = { x: PX + (i - 1) * colW, y: cardY, w: colW, h: cardH };
       const member = members[i];
-      if (member) this.memberCard(member, box, v, now);
-      else this.openSlot(box, slots - members.length, i);
+      if (i === 0 && member) this.memberCard(member, { x: L, y: cardY, w: selfW, h: cardH }, v, now);
+      else if (member) this.memberCard(member, { x: column.x + 8, y: cardY + 8, w: colW - 16, h: cardH - 16 }, v, now);
+      else this.openSlot(column, slots - members.length, i);
+      if (i > 1) {
+        ctx.fillStyle = C.line2;
+        ctx.fillRect(column.x, cardY + 1, 1, cardH - 2);
+      }
       ctx.restore();
     }
 
@@ -986,16 +1316,21 @@ export class LobbyScene extends Surface {
       const hovered = this.isHover(id) && !searching;
       ctx.save();
       if (searching && !on) ctx.globalAlpha *= 0.4;
-      ctx.fillStyle = on ? C.goldSoft : hovered ? C.tileHover : C.tile;
+      if (on) {
+        const fill = ctx.createLinearGradient(mx, barY, mx + mw, barY + mh);
+        fill.addColorStop(0, '#C41024');
+        fill.addColorStop(1, '#780B18');
+        ctx.fillStyle = fill;
+      } else ctx.fillStyle = hovered ? C.surface : '#121113';
       ctx.fillRect(mx, barY, mw, mh);
-      ctx.strokeStyle = on ? C.goldLine : C.line2;
+      ctx.strokeStyle = on ? C.goldHi : C.line2;
       ctx.lineWidth = 1;
       ctx.strokeRect(mx + 0.5, barY + 0.5, mw - 1, mh - 1);
-      const ink = on ? C.gold : hovered ? C.text : C.muted;
+      const ink = on || hovered ? C.text : C.muted;
       if (m.tag) {
         this.text(m.tag.toUpperCase(), mx + mw / 2, barY + 12, {
           font: F.small,
-          color: C.gold,
+          color: on ? C.text : C.goldHi,
           spacing: 1.8,
           align: 'center',
         });
@@ -1063,71 +1398,85 @@ export class LobbyScene extends Surface {
     const ctx = this.ctx;
     let wake = Infinity;
     const p = v.profile;
-    const color = safeColor(p.color, C.gold);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
+    ctx.save();
+    this.round(r, 14);
+    ctx.clip();
+    const wash = ctx.createLinearGradient(r.x, r.y, r.x + r.w, r.y + r.h);
+    wash.addColorStop(0, 'rgba(140, 13, 27, 0.4)');
+    wash.addColorStop(0.48, 'rgba(18, 17, 19, 0.94)');
+    wash.addColorStop(1, 'rgba(69, 10, 18, 0.55)');
+    ctx.fillStyle = C.base;
     ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = C.line;
+    ctx.fillStyle = wash;
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    this.stripes(r, 'rgba(230, 25, 46, 0.2)', 70, 60);
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255, 53, 72, 0.22)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-
-    const rcx = r.x + 72;
-    const rcy = r.y + r.h / 2;
-    const radius = 46;
-    ctx.fillStyle = '#0c0c0c';
-    ctx.beginPath();
-    ctx.arc(rcx, rcy, radius, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
-    ctx.lineWidth = 4;
+    this.round({ x: r.x + 0.5, y: r.y + 0.5, w: r.w - 1, h: r.h - 1 }, 14);
     ctx.stroke();
-    const grow = tween(0, clamp(p.progress), this.openedAt + 250, 1200, now);
-    if (!grow.done) wake = 0;
-    if (grow.value > 0) {
-      ctx.strokeStyle = C.gold;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.arc(rcx, rcy, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * grow.value);
-      ctx.stroke();
-      ctx.lineCap = 'butt';
-    }
-    const statFace = this.face(v.party.members.find((member) => member.self)?.avatar);
-    if (statFace) this.faceFill(statFace, rcx, rcy, radius - 7);
-    else emblem(ctx, p.tier, color, rcx, rcy + 2, 58);
 
-    const ix = r.x + 140;
-    this.label('MY STATS', ix, r.y + 33, C.muted);
-    this.text(p.tier.toUpperCase(), ix, r.y + 66, { font: F.tierSmall, color: C.text, spacing: 3 });
-    const nextText = p.nextTier ? `${p.rating} / ${p.nextMin}  ` : `${p.rating} PTS  `;
-    const nw = this.text(nextText, ix, r.y + 96, { font: F.cardSub, color: C.faint });
-    const tw = this.text(p.nextTier ?? 'Top rank', ix + nw, r.y + 96, { font: F.pctB, color: C.soft });
-    this.text(`${Math.round(clamp(p.progress) * 100)}%`, ix + nw + tw + 10, r.y + 96, { font: F.pctB, color: C.gold });
-
+    const hx = r.x + 20;
+    const hy = r.y + 22;
+    ctx.fillStyle = C.gold;
+    ctx.beginPath();
+    ctx.arc(hx + 3, hy, 3, 0, Math.PI * 2);
+    ctx.fill();
+    const lw = this.label('MY STATS', hx + 14, hy, C.text);
+    this.label(p.tier, hx + 14 + lw + 12, hy, C.faint);
     const games = p.wins + p.losses + p.draws;
+    this.text(`${games} match${games === 1 ? '' : 'es'} played`, r.x + r.w - 20, hy, {
+      font: F.sub,
+      color: C.muted,
+      align: 'right',
+    });
+
     const winRate = games > 0 ? Math.round((p.wins / games) * 100) : 0;
     const shown = tween(this.ratingFrom, this.ratingTo, this.ratingAt, 900, now);
     if (!shown.done) wake = 0;
-    const tiles: [string, string, string?][] = [
-      ['Points', String(Math.round(shown.value))],
-      ['Kills', String(p.kills)],
-      ['Deaths', String(p.deaths)],
-      ['K/D', p.deaths > 0 ? (p.kills / p.deaths).toFixed(2) : p.kills.toFixed(2)],
-      ['W / L', String(p.wins), ` / ${p.losses}`],
-      ['Win rate', `${winRate}%`],
+    const grow = tween(0, clamp(p.progress), this.openedAt + 250, 1200, now);
+    if (!grow.done) wake = 0;
+    const tiles: { lab: string; val: string; extra?: string; part?: number; wide?: boolean }[] = [
+      {
+        lab: 'Points',
+        val: String(Math.round(shown.value)),
+        extra: p.nextMin !== undefined ? ` / ${p.nextMin}` : '',
+        part: grow.value,
+        wide: true,
+      },
+      { lab: 'Kills', val: String(p.kills) },
+      { lab: 'Deaths', val: String(p.deaths) },
+      { lab: 'K / D', val: p.deaths > 0 ? (p.kills / p.deaths).toFixed(2) : p.kills.toFixed(2) },
+      { lab: 'W / L', val: String(p.wins), extra: ` / ${p.losses}` },
+      { lab: 'Win rate', val: `${winRate}%`, part: winRate / 100 },
     ];
-    const gx = r.x + 400;
-    const gw = r.x + r.w - 16 - gx;
-    const tg = 8;
-    const tW = (gw - tg * (tiles.length - 1)) / tiles.length;
-    tiles.forEach(([lab, val, extra], i) => {
-      const x = gx + i * (tW + tg);
-      const y = r.y + 16;
-      const h = r.h - 32;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
-      ctx.fillRect(x, y, tW, h);
-      const vw = this.text(val, x + 16, y + h / 2 - 8, { font: F.tileVal, color: C.text });
-      if (extra) this.text(extra, x + 16 + vw + 2, y + h / 2 - 6, { font: F.cardSub, color: C.faint });
-      this.text(lab.toUpperCase(), x + 16, y + h / 2 + 18, { font: F.small, color: C.faint, spacing: 2 });
-    });
+    const tg = 10;
+    const units = tiles.reduce((sum, t) => sum + (t.wide ? 1.45 : 1), 0);
+    const unit = (r.w - 32 - tg * (tiles.length - 1)) / units;
+    const y = r.y + 42;
+    const h = r.h - 58;
+    let x = r.x + 16;
+    for (const t of tiles) {
+      const w = unit * (t.wide ? 1.45 : 1);
+      if (t.wide) {
+        const fill = ctx.createLinearGradient(x, y, x + w, y + h);
+        fill.addColorStop(0, 'rgba(196, 16, 36, 0.3)');
+        fill.addColorStop(0.65, 'rgba(18, 17, 19, 0.72)');
+        ctx.fillStyle = fill;
+      } else ctx.fillStyle = 'rgba(18, 17, 19, 0.72)';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = t.wide ? 'rgba(255, 53, 72, 0.3)' : C.line;
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+      this.text(t.lab.toUpperCase(), x + 14, y + 17, { font: F.small, color: C.faint, spacing: 2 });
+      const vw = this.text(t.val, x + 14, y + h - (t.part === undefined ? 22 : 27), { font: F.tileVal, color: C.text });
+      if (t.extra)
+        this.text(t.extra, x + 14 + vw + 2, y + h - (t.part === undefined ? 20 : 25), {
+          font: F.cardSub,
+          color: C.faint,
+        });
+      if (t.part !== undefined) this.bar(x + 14, y + h - 11, w - 28, 3, t.part, C.goldHi, C.line2);
+      x += w + tg;
+    }
     return wake;
   }
 
@@ -1148,7 +1497,7 @@ export class LobbyScene extends Surface {
     return url && /^https:\/\/cdn\.discordapp\.com\//.test(url) ? this.image(url) : null;
   }
 
-  private faceBackdrop(url: string | null | undefined, img: HTMLImageElement, r: Rect) {
+  private faceBackdrop(url: string | null | undefined, img: HTMLImageElement, r: Rect, radius = 0, dim = 0.7) {
     if (!url) return;
     let soft = this.blurred.get(url);
     if (!soft) {
@@ -1164,12 +1513,15 @@ export class LobbyScene extends Surface {
     const ctx = this.ctx;
     const side = Math.max(r.w, r.h) * 1.15;
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(r.x, r.y, r.w, r.h);
+    this.round(r, radius);
     ctx.clip();
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(soft, r.x + (r.w - side) / 2, r.y + (r.h - side) / 2, side, side);
-    ctx.fillStyle = 'rgba(16, 16, 16, 0.7)';
+    const shade = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+    shade.addColorStop(0, `rgba(13, 12, 14, ${dim - 0.14})`);
+    shade.addColorStop(0.55, `rgba(13, 12, 14, ${dim + 0.14})`);
+    shade.addColorStop(1, `rgba(13, 12, 14, ${Math.min(0.94, dim + 0.3)})`);
+    ctx.fillStyle = shade;
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.restore();
   }
@@ -1211,6 +1563,23 @@ export class LobbyScene extends Surface {
     }
   }
 
+  private initialDisc(name: string, cx: number, cy: number, size: number) {
+    const ctx = this.ctx;
+    ctx.fillStyle = C.raised;
+    ctx.beginPath();
+    ctx.arc(cx, cy, size / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = C.line2;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    this.text((Array.from(name)[0] ?? '?').toUpperCase(), cx, cy + 2, {
+      font: size >= 120 ? F.tierName : F.tierSmall,
+      color: C.text,
+      align: 'center',
+    });
+  }
+
   private memberCard(m: Member, r: Rect, v: View, now: number) {
     if (r.h < 420) {
       this.memberWide(m, r, v, now);
@@ -1224,15 +1593,24 @@ export class LobbyScene extends Surface {
     const p = v.profile;
     const self = m.self;
     const tierName = self ? p.tier : m.tier;
-    const color = self ? safeColor(p.color, C.gold) : this.colorOf(m.tier);
     const pad = r.w >= 260 ? 24 : 16;
-    ctx.fillStyle = self ? 'rgba(242, 212, 12, 0.035)' : 'rgba(255, 255, 255, 0.02)';
-    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.fillStyle = self ? 'rgba(18, 17, 19, 0.9)' : 'rgba(255, 255, 255, 0.02)';
+    this.round(r, 14);
+    ctx.fill();
+    if (self) {
+      const wash = ctx.createLinearGradient(0, r.y, 0, r.y + r.h * 0.5);
+      wash.addColorStop(0, 'rgba(69, 10, 18, 0.6)');
+      wash.addColorStop(1, 'rgba(69, 10, 18, 0)');
+      ctx.fillStyle = wash;
+      this.round(r, 14);
+      ctx.fill();
+    }
     const face = this.face(m.avatar);
-    if (face) this.faceBackdrop(m.avatar, face, r);
-    ctx.strokeStyle = self ? C.goldLine : C.line2;
+    if (face) this.faceBackdrop(m.avatar, face, r, 14, 0.5);
+    ctx.strokeStyle = self ? 'rgba(255, 53, 72, 0.26)' : C.line2;
     ctx.lineWidth = 1;
-    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
+    this.round({ x: r.x + 0.5, y: r.y + 0.5, w: r.w - 1, h: r.h - 1 }, 14);
+    ctx.stroke();
 
     this.text(`#${m.src}`, r.x + pad, r.y + 40, { font: F.cardId, color: C.muted });
     if (self) {
@@ -1240,50 +1618,43 @@ export class LobbyScene extends Surface {
       const bx = r.x + r.w - pad - bw;
       ctx.fillStyle = C.gold;
       ctx.fillRect(bx, r.y + 24, bw, 32);
-      icon(ctx, 'crown', bx + 10, r.y + 32, 16, C.base, 2.2);
-      this.text('YOU', bx + 32, r.y + 41, { font: F.badge, color: C.base, spacing: 1.6 });
+      icon(ctx, 'crown', bx + 10, r.y + 32, 16, C.ink, 2.2);
+      this.text('YOU', bx + 32, r.y + 41, { font: F.badge, color: C.ink, spacing: 1.6 });
     }
 
-    const es = Math.min(r.w * 0.56, 176);
+    const tight = r.h < 610;
+    const lift = tight ? 30 : 0;
+    const es = tight ? Math.min(r.w * 0.5, 148) : Math.min(r.w * 0.56, 176);
     const intro = easeOut(clamp((now - this.openedAt - 80) / 600));
     ctx.save();
-    ctx.translate(r.x + r.w / 2, r.y + 150);
+    ctx.translate(r.x + r.w / 2, r.y + 150 - lift * 0.4);
     ctx.scale(0.92 + 0.08 * intro, 0.92 + 0.08 * intro);
-    emblem(ctx, tierName, color, 0, 0, es);
+    const fs = es * 0.86;
+    if (face) this.faceDisc(face, 0, 0, fs);
+    else this.initialDisc(m.name, 0, 0, fs);
     ctx.restore();
-    this.text(tierName.toUpperCase(), r.x + r.w / 2, r.y + 264, {
+    this.text(tierName.toUpperCase(), r.x + r.w / 2, r.y + 264 - lift, {
       font: r.w >= 260 ? F.tierName : F.tierSmall,
       color: C.text,
       spacing: 4,
       align: 'center',
     });
     ctx.fillStyle = C.line2;
-    ctx.fillRect(r.x + r.w / 2 - 18, r.y + 290, 36, 2);
+    ctx.fillRect(r.x + r.w / 2 - 18, r.y + 290 - lift, 36, 2);
 
     const bx = r.x + pad;
     const bw = r.w - pad * 2;
-    const by = r.y + 310;
+    const by = r.y + 310 - lift;
     ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
     ctx.fillRect(bx, by, bw, 72);
-    ctx.fillStyle = mix(color, 16, 0.75);
-    ctx.fillRect(bx + 14, by + 14, 44, 44);
-    ctx.strokeStyle = alpha(color, 0.55);
-    ctx.strokeRect(bx + 14.5, by + 14.5, 43, 43);
-    if (face) ctx.drawImage(face, bx + 15, by + 15, 42, 42);
-    else
-      this.text((Array.from(m.name)[0] ?? '?').toUpperCase(), bx + 36, by + 37, {
-        font: F.initial,
-        color,
-        align: 'center',
-      });
-    this.text(m.name, bx + 70, by + 27, {
+    this.text(m.name, bx + 18, by + 27, {
       font: F.cardName,
       color: C.text,
-      max: bw - 84,
+      max: bw - 36,
       rtl: isRtl(m.name) ? true : false,
       align: 'left',
     });
-    this.text(`${self ? p.rating : m.rating} points`, bx + 70, by + 50, { font: F.cardSub, color: C.muted });
+    this.text(`${self ? p.rating : m.rating} points`, bx + 18, by + 50, { font: F.cardSub, color: C.muted });
 
     const prog = self
       ? {
@@ -1316,7 +1687,7 @@ export class LobbyScene extends Surface {
     const tg = 8;
     const tw = (bw - tg * 2) / 3;
     const tyy = py + 50;
-    tiles.forEach(([lab, val], i) => {
+    (tight ? [] : tiles).forEach(([lab, val], i) => {
       const x = bx + i * (tw + tg);
       ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
       ctx.fillRect(x, tyy, tw, 76);
@@ -1337,14 +1708,14 @@ export class LobbyScene extends Surface {
     const fx = r.x + (r.w - fw) / 2;
     const fy = r.y + r.h - 74;
     if (m.leader) {
-      ctx.fillStyle = C.goldSoft;
+      ctx.fillStyle = C.raised;
       ctx.fillRect(fx, fy, fw, 54);
-      ctx.strokeStyle = C.goldLine;
+      ctx.strokeStyle = C.line2;
       ctx.strokeRect(fx + 0.5, fy + 0.5, fw - 1, 53);
-      const lw = this.width(F.foot, 'PARTY LEADER', 2);
+      const lw = this.width(F.foot, 'SQUAD LEADER', 2);
       const sx = fx + (fw - lw - 26) / 2;
-      icon(ctx, 'crown', sx, fy + 18, 18, C.gold, 2.2);
-      this.text('PARTY LEADER', sx + 26, fy + 28, { font: F.foot, color: C.gold, spacing: 2 });
+      icon(ctx, 'crown', sx, fy + 18, 18, C.text, 2.2);
+      this.text('SQUAD LEADER', sx + 26, fy + 28, { font: F.foot, color: C.text, spacing: 2 });
     } else if (self) {
       const id = 'party:leave:card';
       const on = this.isHover(id);
@@ -1381,14 +1752,13 @@ export class LobbyScene extends Surface {
     const p = v.profile;
     const self = m.self;
     const tierName = self ? p.tier : m.tier;
-    const color = self ? safeColor(p.color, C.gold) : this.colorOf(m.tier);
     const pad = 16;
     const cx = r.x + r.w / 2;
     const iw = r.w - pad * 2;
-    ctx.fillStyle = self ? 'rgba(242, 212, 12, 0.035)' : 'rgba(255, 255, 255, 0.02)';
+    ctx.fillStyle = self ? 'rgba(230, 25, 46, 0.035)' : 'rgba(255, 255, 255, 0.02)';
     ctx.fillRect(r.x, r.y, r.w, r.h);
     const face = this.face(m.avatar);
-    if (face) this.faceBackdrop(m.avatar, face, r);
+    if (face) this.faceBackdrop(m.avatar, face, r, 12, 0.5);
     ctx.strokeStyle = self ? C.goldLine : C.line2;
     ctx.lineWidth = 1;
     ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
@@ -1398,11 +1768,11 @@ export class LobbyScene extends Surface {
       const bx = r.x + r.w - pad - bw;
       ctx.fillStyle = C.gold;
       ctx.fillRect(bx, r.y + 19, bw, 26);
-      icon(ctx, 'crown', bx + 7, r.y + 25, 14, C.base, 2.2);
-      this.text('YOU', bx + 25, r.y + 32, { font: F.button, color: C.base, spacing: 1.6 });
+      icon(ctx, 'crown', bx + 7, r.y + 25, 14, C.ink, 2.2);
+      this.text('YOU', bx + 25, r.y + 32, { font: F.button, color: C.ink, spacing: 1.6 });
     }
-    if (face) this.faceDisc(face, cx, r.y + 116, Math.min(iw * 0.6, 100), tierName, color);
-    else emblem(ctx, tierName, color, cx, r.y + 116, Math.min(iw * 0.62, 104));
+    if (face) this.faceDisc(face, cx, r.y + 116, Math.min(iw * 0.6, 100));
+    else this.initialDisc(m.name, cx, r.y + 116, Math.min(iw * 0.6, 100));
     this.text(tierName.toUpperCase(), cx, r.y + 204, {
       font: F.tierXs,
       color: C.text,
@@ -1519,12 +1889,11 @@ export class LobbyScene extends Surface {
     const p = v.profile;
     const self = m.self;
     const tierName = self ? p.tier : m.tier;
-    const color = self ? safeColor(p.color, C.gold) : this.colorOf(m.tier);
     const pad = 18;
-    ctx.fillStyle = self ? 'rgba(242, 212, 12, 0.035)' : 'rgba(255, 255, 255, 0.02)';
+    ctx.fillStyle = self ? 'rgba(230, 25, 46, 0.035)' : 'rgba(255, 255, 255, 0.02)';
     ctx.fillRect(r.x, r.y, r.w, r.h);
     const face = this.face(m.avatar);
-    if (face) this.faceBackdrop(m.avatar, face, r);
+    if (face) this.faceBackdrop(m.avatar, face, r, 12, 0.5);
     ctx.strokeStyle = self ? C.goldLine : C.line2;
     ctx.lineWidth = 1;
     ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
@@ -1534,16 +1903,16 @@ export class LobbyScene extends Surface {
       const bx = r.x + r.w - pad - bw;
       ctx.fillStyle = C.gold;
       ctx.fillRect(bx, r.y + 16, bw, 28);
-      icon(ctx, 'crown', bx + 8, r.y + 23, 14, C.base, 2.2);
-      this.text('YOU', bx + 27, r.y + 31, { font: F.button, color: C.base, spacing: 1.6 });
+      icon(ctx, 'crown', bx + 8, r.y + 23, 14, C.ink, 2.2);
+      this.text('YOU', bx + 27, r.y + 31, { font: F.button, color: C.ink, spacing: 1.6 });
     }
 
     const lw = Math.min(130, r.w * 0.36);
     const ecx = r.x + pad + lw / 2;
     const midY = r.y + 52 + (r.h - 52 - 74) / 2;
     const es = Math.min(lw * 0.82, r.h - 170, 110);
-    if (face) this.faceDisc(face, ecx, midY - 14, es * 0.9, tierName, color);
-    else emblem(ctx, tierName, color, ecx, midY - 14, es);
+    if (face) this.faceDisc(face, ecx, midY - 14, es * 0.9);
+    else this.initialDisc(m.name, ecx, midY - 14, es * 0.9);
     this.text(tierName.toUpperCase(), ecx, midY + 58, {
       font: F.tierXs,
       color: C.text,
@@ -1654,38 +2023,36 @@ export class LobbyScene extends Surface {
     const ctx = this.ctx;
     const id = `slot:${index}`;
     const on = this.isHover(id);
-    ctx.save();
-    ctx.setLineDash([4, 5]);
+    if (on) {
+      const fill = ctx.createLinearGradient(0, r.y, 0, r.y + r.h);
+      fill.addColorStop(0, 'rgba(230, 25, 46, 0)');
+      fill.addColorStop(1, 'rgba(230, 25, 46, 0.12)');
+      ctx.fillStyle = fill;
+      ctx.fillRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+    }
+    this.text(String(index).padStart(2, '0'), r.x + 22, r.y + 30, { font: F.sub, color: C.faint, spacing: 1.4 });
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2 - 26;
+    const radius = Math.min(38, r.w / 2 - 24);
+    ctx.fillStyle = on ? C.surface : C.raised;
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fill();
     ctx.strokeStyle = on ? C.goldLine : C.line2;
     ctx.lineWidth = 1;
-    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-    ctx.restore();
-    if (on) {
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
-      ctx.fillRect(r.x, r.y, r.w, r.h);
-    }
-    const cx = r.x + r.w / 2;
-    const cy = r.y + r.h / 2 - (r.h < 420 ? 34 : 30);
-    ctx.save();
-    ctx.setLineDash([3, 4]);
-    ctx.strokeStyle = on ? C.gold : C.line2;
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.min(48, r.w / 2 - 24), 0, Math.PI * 2);
     ctx.stroke();
-    ctx.restore();
-    icon(ctx, 'plus', cx - 16, cy - 16, 32, on ? C.gold : C.muted, 2);
-    this.text('INVITE PLAYER', cx, cy + (r.h < 420 ? 66 : 86), {
-      font: r.w >= 240 ? F.foot : F.button,
-      color: on ? C.text : C.soft,
-      spacing: 3,
+    icon(ctx, 'plus', cx - 13, cy - 13, 26, on ? C.text : C.muted, 2);
+    this.text('Invite player', cx, cy + radius + 34, {
+      font: F.cardName,
+      color: on ? C.text : C.muted,
       align: 'center',
     });
-    this.text(`${open} slot${open === 1 ? '' : 's'} open`, cx, cy + 118, {
+    this.text(`${open} slot${open === 1 ? '' : 's'} open`, cx, cy + radius + 60, {
       font: F.cardSub,
       color: C.faint,
       align: 'center',
     });
-    this.zone({ id, x: r.x, y: r.y, w: r.w, h: r.h, cursor: 'pointer', click: () => this.go('friends') });
+    this.zone({ id, x: r.x, y: r.y, w: r.w, h: r.h, cursor: 'pointer', click: () => this.openAsk() });
   }
 
   private drawRanks(S: Rect, v: View, now: number) {
@@ -1695,114 +2062,266 @@ export class LobbyScene extends Surface {
     const tiers = this.tiers();
     const L = S.x + PAD;
     const top = S.y + HEAD_H;
+    const bottomY = S.y + S.h - FOOT_H;
+    const n = Math.max(1, tiers.length);
+    const currentIndex = tiers.findIndex((t) => t.name === p.tier);
+    const progress = currentIndex < 0 ? 0 : clamp(p.progress);
+    const colorOf = (i: number) => safeColor(tiers[i]?.color, FALLBACK.color);
+    const curColor = colorOf(Math.max(0, currentIndex));
+
     this.kicker('RANK LADDER', L, top + 34);
     this.text('RANKS', L, top + 98, { font: F.title, color: C.text, spacing: 0.5 });
     this.rich(
       [{ text: 'Win ranked matches to earn points and climb through every division', font: F.body, color: C.muted }],
-      L + 230,
-      top + 86,
-      520,
+      L,
+      top + 138,
+      380,
       25,
     );
-    const currentIndex = tiers.findIndex((t) => t.name === p.tier);
-    const n = Math.max(1, tiers.length);
-    const W = S.w - PAD * 2;
-    const tip = 36;
-    const gap = 8;
-    const cw = (W + (n - 1) * (tip - gap)) / n;
-    const step = cw - tip + gap;
-    const bottomY = S.y + S.h - FOOT_H;
-    const ch = Math.min(380, bottomY - 40 - (top + 150));
-    const gy = top + 150 + (bottomY - 40 - (top + 150) - ch) / 2;
-    const shape = (x: number, first: boolean, last: boolean) => {
-      const pts: [number, number][] = [[x, gy]];
-      if (last) pts.push([x + cw, gy], [x + cw, gy + ch]);
-      else pts.push([x + cw - tip, gy], [x + cw, gy + ch / 2], [x + cw - tip, gy + ch]);
-      pts.push([x, gy + ch]);
-      if (!first) pts.push([x + tip, gy + ch / 2]);
-      const rad = 10;
-      ctx.beginPath();
-      const k = pts.length;
-      const mid = (i: number) => {
-        const [ax, ay] = pts[i];
-        const [bx, by] = pts[(i + 1) % k];
-        return [(ax + bx) / 2, (ay + by) / 2] as const;
-      };
-      const start = mid(k - 1);
-      ctx.moveTo(start[0], start[1]);
-      for (let i = 0; i < k; i += 1) {
-        const [px, py] = pts[i];
-        const [nx, ny] = mid(i);
-        ctx.arcTo(px, py, nx, ny, rad);
+
+    const cardY = top + 210;
+    const cardW = 420;
+    const cardH = bottomY - 36 - cardY;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+    ctx.fillRect(L, cardY, cardW, cardH);
+    ctx.strokeStyle = C.line2;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(L + 0.5, cardY + 0.5, cardW - 1, cardH - 1);
+    ctx.fillStyle = curColor;
+    ctx.fillRect(L, cardY, 3, cardH);
+    const ecx = L + cardW / 2;
+    const ecy = cardY + 120;
+    const halo = ctx.createRadialGradient(ecx, ecy, 0, ecx, ecy, 150);
+    halo.addColorStop(0, alpha(curColor, 0.22));
+    halo.addColorStop(1, alpha(curColor, 0));
+    ctx.fillStyle = halo;
+    ctx.fillRect(ecx - 150, ecy - 150, 300, 300);
+    if (tiers[Math.max(0, currentIndex)]) emblem(ctx, tiers[Math.max(0, currentIndex)].name, curColor, ecx, ecy, 130);
+    this.text('CURRENT RANK', ecx, cardY + 232, { font: F.label, color: C.faint, spacing: 3, align: 'center' });
+    this.text((p.tier || 'UNRANKED').toUpperCase(), ecx, cardY + 282, {
+      font: F.big,
+      color: curColor,
+      spacing: 2,
+      align: 'center',
+      max: cardW - 40,
+    });
+    this.text(`${p.rating} PTS`, ecx, cardY + 318, { font: F.chip, color: C.text, spacing: 1.5, align: 'center' });
+    const bx = L + 40;
+    const bw = cardW - 80;
+    const by = cardY + cardH - 74;
+    const bar = tween(0, progress, this.pageAt + 200, 1100, now);
+    if (!bar.done) wake = 0;
+    ctx.fillStyle = C.raised;
+    ctx.fillRect(bx, by, bw, 6);
+    ctx.fillStyle = curColor;
+    ctx.fillRect(bx, by, bw * bar.value, 6);
+    this.text(p.nextTier ? `NEXT  ${p.nextTier.toUpperCase()}` : 'MAX RANK', bx, by - 16, {
+      font: F.button,
+      color: C.muted,
+      spacing: 2,
+    });
+    this.text(`${Math.round(progress * 100)}%`, bx + bw, by - 14, { font: F.pctB, color: curColor, align: 'right' });
+    const left = p.nextMin ? Math.max(0, p.nextMin - p.rating) : 0;
+    this.text(p.nextTier ? `${left} PTS TO GO` : 'TOP OF THE LADDER', bx, by + 34, {
+      font: F.sub,
+      color: C.faint,
+      spacing: 1.5,
+    });
+
+    const X0 = L + cardW + 60;
+    const XR = S.x + S.w - PAD;
+    const spine = (X0 + XR) / 2;
+    const off = Math.min(170, (XR - X0) * 0.18);
+    const pathTop = top + 40;
+    const pathBot = bottomY - 34;
+    const rowH = (pathBot - pathTop) / n;
+    const R = Math.min(40, rowH * 0.36);
+    const RC = R * 1.25;
+    const nodeX = (i: number) => (n === 1 ? spine : spine + (i % 2 === 0 ? -off : off));
+    const nodeY = (i: number) => pathBot - rowH * (i + 0.5);
+
+    const pts: { x: number; y: number; d: number }[] = [];
+    const segStart: number[] = [];
+    const STEPS = 28;
+    let dist = 0;
+    for (let i = 0; i < n - 1; i += 1) {
+      const ax = nodeX(i);
+      const ay = nodeY(i);
+      const bx2 = nodeX(i + 1);
+      const by2 = nodeY(i + 1);
+      const c1y = ay - rowH * 0.55;
+      const c2y = by2 + rowH * 0.55;
+      segStart.push(pts.length);
+      for (let s = i === 0 ? 0 : 1; s <= STEPS; s += 1) {
+        const t = s / STEPS;
+        const u = 1 - t;
+        const x = u * u * u * ax + 3 * u * u * t * ax + 3 * u * t * t * bx2 + t * t * t * bx2;
+        const y = u * u * u * ay + 3 * u * u * t * c1y + 3 * u * t * t * c2y + t * t * t * by2;
+        const prev = pts[pts.length - 1];
+        if (prev) dist += Math.hypot(x - prev.x, y - prev.y);
+        pts.push({ x, y, d: dist });
       }
-      ctx.closePath();
+    }
+    const pointAt = (seg: number, t: number) => {
+      if (!pts.length) return 0;
+      const base = seg === 0 ? 0 : segStart[seg] - 1;
+      const idx = Math.min(pts.length - 1, base + Math.round(t * STEPS));
+      return pts[idx].d;
     };
-    tiers.forEach((tier, index) => {
-      const next = tiers[index + 1];
-      const x = L + index * step;
-      const first = index === 0;
-      const last = index === n - 1;
-      const current = index === currentIndex;
-      const locked = index > currentIndex;
-      const color = safeColor(tier.color, FALLBACK.color);
-      const part = index < currentIndex ? 1 : current ? clamp(p.progress) : 0;
-      const appear = easeOut(clamp((now - this.pageAt - index * 60) / 400));
-      const grow = tween(0, part, this.pageAt + 250 + index * 120, 700, now);
-      if (appear < 1 || !grow.done) wake = 0;
-      ctx.save();
-      ctx.globalAlpha *= appear * (locked ? 0.6 : 1);
-      ctx.translate((1 - appear) * -12, 0);
-      shape(x, first, last);
-      ctx.fillStyle = '#121212';
-      ctx.fill();
-      ctx.save();
-      ctx.clip();
-      if (grow.value > 0) {
-        const fw = cw * grow.value;
-        ctx.fillStyle = alpha(color, current ? 0.22 : 0.15);
-        ctx.fillRect(x, gy, fw, ch);
-        if (grow.value < 1) {
-          ctx.fillStyle = alpha(color, 0.9);
-          ctx.fillRect(x + fw - 2, gy, 2, ch);
+    const targetD =
+      currentIndex <= 0 && progress === 0
+        ? 0
+        : currentIndex >= n - 1
+          ? dist
+          : pointAt(Math.max(0, currentIndex), progress);
+    const fill = tween(0, targetD, this.pageAt + 200, 1300, now);
+    if (!fill.done) wake = 0;
+
+    const trace = (limit: number) => {
+      ctx.beginPath();
+      let last = pts[0];
+      ctx.moveTo(last.x, last.y);
+      for (const q of pts) {
+        if (q.d > limit) {
+          const k = (limit - last.d) / Math.max(0.001, q.d - last.d);
+          ctx.lineTo(last.x + (q.x - last.x) * k, last.y + (q.y - last.y) * k);
+          return { x: last.x + (q.x - last.x) * k, y: last.y + (q.y - last.y) * k };
         }
+        ctx.lineTo(q.x, q.y);
+        last = q;
+      }
+      return { x: last.x, y: last.y };
+    };
+
+    if (currentIndex >= 0) {
+      const gx = nodeX(currentIndex);
+      const gy = nodeY(currentIndex);
+      const glow = ctx.createRadialGradient(gx, gy, 0, gx, gy, 260);
+      glow.addColorStop(0, alpha(colorOf(currentIndex), 0.15));
+      glow.addColorStop(1, alpha(colorOf(currentIndex), 0));
+      ctx.fillStyle = glow;
+      ctx.fillRect(gx - 260, gy - 260, 520, 520);
+    }
+
+    if (pts.length > 1) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      trace(dist);
+      ctx.strokeStyle = C.raised;
+      ctx.lineWidth = 14;
+      ctx.stroke();
+      ctx.strokeStyle = C.line2;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 10]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (fill.value > 0) {
+        const grad = ctx.createLinearGradient(0, pathBot, 0, pathTop);
+        tiers.forEach((_, i) => grad.addColorStop(n === 1 ? 0 : i / (n - 1), colorOf(i)));
+        const head = trace(fill.value);
+        ctx.shadowColor = alpha(curColor, 0.7);
+        ctx.shadowBlur = 16;
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 5, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore();
-      shape(x, first, last);
-      ctx.strokeStyle = current ? alpha(color, 0.95) : part >= 1 ? alpha(color, 0.6) : 'rgba(236, 236, 236, 0.22)';
-      ctx.lineWidth = current ? 2 : 1.5;
-      ctx.stroke();
+    }
 
-      const cx = x + cw / 2 + (first ? -tip / 4 : 0) + (last ? tip / 4 : 0);
-      this.text(String(index + 1).padStart(2, '0'), cx, gy + 34, {
-        font: F.cardId,
-        color: current ? color : C.faint,
-        align: 'center',
-      });
-      emblem(ctx, tier.name, color, cx, gy + ch * 0.36, Math.min(100, cw - tip * 2 - 20, ch * 0.3));
-      this.text(tier.name.toUpperCase(), cx, gy + ch * 0.6, {
-        font: F.tierSmall,
-        color: C.text,
-        spacing: 3,
-        align: 'center',
-        max: cw - tip * 2,
-      });
-      this.text(next ? `${tier.min} to ${next.min - 1}` : `${tier.min}+`, cx, gy + ch * 0.6 + 28, {
-        font: F.cardSub,
-        color: C.muted,
-        align: 'center',
-      });
-      this.text(`${Math.round(grow.value * 100)}%`, cx, gy + ch - 70, {
-        font: F.tileVal,
-        color: part > 0 ? color : C.faint,
-        align: 'center',
-      });
+    tiers.forEach((tier, index) => {
+      const next = tiers[index + 1];
+      const cx = nodeX(index);
+      const cy = nodeY(index);
+      const current = index === currentIndex;
+      const done = index < currentIndex;
+      const locked = index > currentIndex;
+      const color = colorOf(index);
+      const r = current ? RC : R;
+      const appear = easeOut(clamp((now - this.pageAt - index * 80) / 450));
+      if (appear < 1) wake = 0;
+      ctx.save();
+      ctx.globalAlpha *= appear;
+      ctx.translate(0, (1 - appear) * 12);
+
+      const disc = ctx.createRadialGradient(cx, cy - r * 0.4, r * 0.1, cx, cy, r);
+      disc.addColorStop(0, locked ? '#19171A' : mix(color, 13, 0.8));
+      disc.addColorStop(1, '#0D0C0E');
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = disc;
+      ctx.fill();
+      ctx.lineWidth = current ? 3 : 2;
+      ctx.strokeStyle = locked ? C.line2 : alpha(color, current ? 1 : 0.75);
+      ctx.stroke();
       if (current) {
-        ctx.fillStyle = C.gold;
-        ctx.fillRect(cx - 35, gy + ch - 46, 70, 28);
-        icon(ctx, 'crown', cx - 26, gy + ch - 39, 14, C.base, 2.2);
-        this.text('YOU', cx - 6, gy + ch - 31, { font: F.badge, color: C.base, spacing: 1.6 });
-      } else if (locked) icon(ctx, 'lock', cx - 9, gy + ch - 42, 18, C.faint, 2);
-      else icon(ctx, 'check', cx - 10, gy + ch - 42, 20, color, 2.4);
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 8, 0, Math.PI * 2);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = alpha(color, 0.35);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r + 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = color;
+        ctx.stroke();
+      }
+      ctx.save();
+      if (locked) ctx.globalAlpha *= 0.32;
+      emblem(ctx, tier.name, color, cx, cy, r * 1.15);
+      ctx.restore();
+
+      const outward = n === 1 || cx >= spine ? 1 : -1;
+      const align: CanvasTextAlign = outward > 0 ? 'left' : 'right';
+      const lx = cx + outward * (r + (current ? 34 : 26));
+      ctx.fillStyle = locked ? C.line2 : alpha(color, 0.6);
+      ctx.fillRect(
+        Math.min(cx + outward * (r + 6), lx - outward * 8),
+        cy - 0.5,
+        Math.abs(lx - outward * 8 - (cx + outward * (r + 6))),
+        1,
+      );
+
+      this.text(String(index + 1).padStart(2, '0'), lx, cy - 20, {
+        font: F.label,
+        color: current ? color : C.faint,
+        spacing: 2,
+        align,
+      });
+      this.text(tier.name.toUpperCase(), lx, cy + 8, {
+        font: current ? F.tierName : F.tierXs,
+        color: locked ? C.muted : C.text,
+        spacing: 3,
+        align,
+        max: 240,
+      });
+      const range = next ? `${tier.min} – ${next.min - 1}` : `${tier.min}+`;
+      let status = '';
+      let statusColor = C.faint;
+      if (current) {
+        status = 'YOU ARE HERE';
+        statusColor = color;
+      } else if (done) {
+        status = 'COMPLETED';
+        statusColor = color;
+      } else if (locked) status = 'LOCKED';
+      const sy = cy + 32;
+      const iconName: IconName = current ? 'crown' : done ? 'check' : 'lock';
+      if (outward > 0) {
+        icon(ctx, iconName, lx, sy - 9, 14, statusColor, 2.2);
+        this.text(status, lx + 20, sy + 1, { font: F.button, color: statusColor, spacing: 2 });
+        this.text(range, lx + 20 + 12 + measure(ctx, F.button, status, 2), sy + 1, { font: F.sub, color: C.faint });
+      } else {
+        this.text(range, lx, sy + 1, { font: F.sub, color: C.faint, align: 'right' });
+        const rw = measure(ctx, F.sub, range, 0) + 12;
+        this.text(status, lx - rw, sy + 1, { font: F.button, color: statusColor, spacing: 2, align: 'right' });
+        icon(ctx, iconName, lx - rw - measure(ctx, F.button, status, 2) - 20, sy - 9, 14, statusColor, 2.2);
+      }
       ctx.restore();
     });
     return wake;
@@ -1865,17 +2384,24 @@ export class LobbyScene extends Surface {
     const hold = this.holdAt ? clamp((now - this.holdAt) / HOLD_MS) : 0;
     if (this.holdAt) wake = 0;
     ctx.save();
-    ctx.fillStyle = enabled ? (hovered ? C.goldHi : C.gold) : C.surface;
+    if (enabled) {
+      const fill = ctx.createLinearGradient(x, y, x + w, y + h);
+      fill.addColorStop(0, hovered ? '#FF3548' : '#E6192E');
+      fill.addColorStop(0.55, hovered ? '#C41024' : '#A30D20');
+      fill.addColorStop(1, '#780B18');
+      ctx.fillStyle = fill;
+    } else ctx.fillStyle = C.surface;
     ctx.fillRect(x, y, w, h);
     ctx.beginPath();
     ctx.rect(x, y, w, h);
     ctx.clip();
+    if (enabled) this.stripes({ x, y, w, h }, 'rgba(45, 0, 8, 0.38)', 26, 30);
     if (hold > 0) {
-      ctx.fillStyle = 'rgba(16, 16, 16, 0.22)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)';
       ctx.fillRect(x, y, w * hold, h);
     }
-    const ink = enabled ? C.base : C.muted;
-    const title = !leader ? 'WAITING' : tooBig ? 'PARTY TOO BIG' : this.holdAt ? 'HOLD...' : 'PLAY';
+    const ink = enabled ? C.ink : C.muted;
+    const title = !leader ? 'WAITING' : tooBig ? 'PARTY TOO BIG' : this.holdAt ? 'HOLD...' : 'START MATCH';
     const sub = !leader ? 'PARTY LEADER STARTS THE QUEUE' : `HOLD TO QUEUE   ${modeLabel.toUpperCase()}`;
     const tw = this.width(F.play, title, 6);
     const gx = x + w / 2 - (tw + 46) / 2;
@@ -1883,11 +2409,16 @@ export class LobbyScene extends Surface {
     this.text(title, gx + 46, y + h / 2 - 7, { font: F.play, color: ink, spacing: 6, max: w - 80 });
     this.text(sub, x + w / 2, y + h / 2 + 22, {
       font: F.small,
-      color: enabled ? 'rgba(16, 16, 16, 0.6)' : C.faint,
+      color: enabled ? 'rgba(245, 245, 245, 0.72)' : C.faint,
       spacing: 2.4,
       align: 'center',
     });
     ctx.restore();
+    if (enabled) {
+      ctx.strokeStyle = C.goldHi;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+    }
     this.zone({
       id,
       x,
@@ -1906,105 +2437,138 @@ export class LobbyScene extends Surface {
     const ctx = this.ctx;
     const p = v.profile;
     const L = S.x + PAD;
+    const W = S.w - PAD * 2;
+    const head = S.y + HEAD_H;
+    const bottomY = S.y + S.h - FOOT_H;
     const info = BOARDS.find((b) => b.key === this.fameTab) ?? BOARDS[0];
     const listed = this.boards[info.key];
     const board = Array.isArray(listed) ? listed : info.key === 'rating' ? this.board : [];
-    this.kicker('SEASON STANDINGS', L, S.y + 150);
-    this.text('HALL OF FAME', L, S.y + 206, { font: F.title, color: C.text, spacing: 0.5 });
+    const selfName = v.party.members.find((m) => m.self)?.name;
+    const myIndex = selfName ? board.findIndex((r) => r.name === selfName) : -1;
+
+    this.kicker('SEASON STANDINGS', L, head + 34);
+    this.text('LEADERBOARD', L, head + 98, { font: F.title, color: C.text, spacing: 0.5 });
     this.rich(
-      [
-        {
-          text: 'Rating, win streaks, K / D, kills and wins. Each board has its own podium',
-          font: F.body,
-          color: C.muted,
-        },
-      ],
+      [{ text: 'The best players of the season on every board', font: F.cardSub, color: C.muted }],
       L,
-      S.y + 252,
-      380,
-      25,
+      head + 134,
+      300,
+      22,
     );
 
-    const center = S.x + 810;
+    const base = head + 296;
+    const center = S.x + S.w / 2;
+    const glow = ctx.createRadialGradient(center, base - 120, 0, center, base - 120, 380);
+    glow.addColorStop(0, 'rgba(230, 25, 46, 0.10)');
+    glow.addColorStop(1, 'rgba(230, 25, 46, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(center - 380, head, 760, base - head);
+    const fade = ctx.createLinearGradient(center - 420, 0, center + 420, 0);
+    fade.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    fade.addColorStop(0.5, C.line2);
+    fade.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(center - 420, base, 840, 1);
     [1, 0, 2].forEach((i, slot) => {
       const row = board[i];
       const tier = row ? this.tierOf(row.rating) : FALLBACK;
       const color = row ? safeColor(tier.color, FALLBACK.color) : '#4a4a4f';
       const first = i === 0;
-      const cx = center + (slot - 1) * 210;
-      const top = S.y + (first ? 118 : 146);
-      const r = first ? 84 : 66;
-      const mcy = top + r;
+      const cx = center + (slot - 1) * 236;
+      const pw = 214;
+      const ph = first ? 104 : i === 1 ? 76 : 58;
+      const pt = base - ph;
+      const g = ctx.createLinearGradient(0, pt, 0, base);
+      g.addColorStop(0, alpha(color, row ? 0.22 : 0.08));
+      g.addColorStop(1, alpha(color, 0.02));
+      ctx.fillStyle = g;
+      ctx.fillRect(cx - pw / 2, pt, pw, ph);
+      ctx.fillStyle = color;
+      ctx.fillRect(cx - pw / 2, pt, pw, 3);
+      this.text(ROMAN[i], cx, pt + ph / 2 + 6, {
+        font: first ? F.big : F.stat,
+        color: alpha(color, row ? 0.55 : 0.25),
+        align: 'center',
+      });
+      const r = first ? 54 : 44;
+      const mcy = pt - 70 - r;
       ctx.fillStyle = 'rgba(11, 11, 11, 0.6)';
       ctx.beginPath();
       ctx.arc(cx, mcy, r * 0.7, 0, Math.PI * 2);
       ctx.fill();
-      medal(ctx, color, cx, mcy, r, 0, first ? 60 : 48);
+      medal(ctx, color, cx, mcy, r, 0, first ? 54 : 44);
       const podiumFace = row ? this.face(row.avatar) : null;
       if (podiumFace) this.faceDisc(podiumFace, cx, mcy, r * 1.18, tier.name, color);
-      else if (row) emblem(ctx, tier.name, color, cx, mcy + 2, first ? 92 : 70);
-      else icon(ctx, 'crown', cx - 15, mcy - 15, 30, C.faint, 2);
-      ctx.fillStyle = color;
-      ctx.fillRect(cx - 16, mcy + r * 0.72 - 2, 32, 18);
-      this.text(ROMAN[i], cx, mcy + r * 0.72 + 7, { font: F.d14, color: C.base, align: 'center' });
-      let ty = mcy + r + 22;
-      this.text(PLACES[i], cx, ty, { font: F.label, color: first ? C.gold : C.faint, spacing: 2.6, align: 'center' });
-      ty += 26;
-      this.text(row ? row.name : 'Unclaimed', cx, ty, {
+      else if (row) emblem(ctx, tier.name, color, cx, mcy + 2, first ? 62 : 50);
+      else icon(ctx, 'crown', cx - 13, mcy - 13, 26, C.faint, 2);
+      this.text(row ? row.name : 'Unclaimed', cx, pt - 40, {
         font: first ? F.d26 : F.d22,
         color: row ? C.text : C.faint,
         align: 'center',
-        max: 190,
+        max: pw - 10,
         rtl: row ? isRtl(row.name) : false,
       });
-      ty += 24;
-      this.text(row ? `${tier.name.toUpperCase()}  ${boardNote(row, info.key)}` : '0', cx, ty, {
+      this.text(row ? `${boardValue(row, info.key)} ${info.unit}` : PLACES[i], cx, pt - 15, {
         font: F.small,
-        color: row ? color : C.faint,
-        spacing: 1.8,
+        color: row ? (first ? C.gold : color) : C.faint,
+        spacing: 2,
         align: 'center',
-      });
-      ty += 24;
-      this.text(row ? `${boardValue(row, info.key)} ${info.unit}` : `0 ${info.unit}`, cx, ty, {
-        font: F.d18,
-        color: first ? C.gold : C.soft,
-        align: 'center',
-        spacing: 0.6,
+        max: pw - 10,
       });
     });
 
+    const SW = 300;
+    const sx = L + W - SW;
+    const sy = head + 30;
+    const sh = base - sy;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+    ctx.fillRect(sx, sy, SW, sh);
+    ctx.strokeStyle = C.line2;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(sx + 0.5, sy + 0.5, SW - 1, sh - 1);
+    ctx.fillStyle = C.gold;
+    ctx.fillRect(sx, sy, 3, sh);
+    this.label('YOUR STANDING', sx + 22, sy + 28, C.gold);
+    this.text(`ON ${info.label.toUpperCase()}`, sx + SW - 20, sy + 28, {
+      font: F.label,
+      color: C.faint,
+      spacing: 2.6,
+      align: 'right',
+    });
+    this.text(myIndex >= 0 ? `#${myIndex + 1}` : 'UNRANKED', sx + 22, sy + 82, {
+      font: myIndex >= 0 ? F.big : F.stat,
+      color: C.text,
+      spacing: 0.5,
+    });
     const games = p.wins + p.losses + p.draws;
     const winRate = games > 0 ? Math.round((p.wins / games) * 100) : 0;
     const kd = p.deaths > 0 ? (p.kills / p.deaths).toFixed(2) : p.kills.toFixed(2);
-    const stats: [string, string, string][] = [
-      ['Your rating', String(p.rating), C.gold],
-      ['Matches', String(games), C.text],
-      ['Win rate', `${winRate}%`, C.text],
-      ['K / D', kd, C.text],
+    const stats: [string, string][] = [
+      ['Rating', String(p.rating)],
+      ['Win rate', `${winRate}%`],
+      ['K / D', kd],
     ];
-    const gx = S.x + S.w - PAD - 320;
-    stats.forEach(([lab, val, color], i) => {
-      const x = gx + (i % 2) * 164;
-      const y = S.y + 150 + Math.floor(i / 2) * 104;
-      ctx.fillStyle = C.tile;
-      ctx.fillRect(x, y, 156, 92);
-      ctx.fillStyle = i === 0 ? C.gold : C.line2;
-      ctx.fillRect(x, y, 2, 92);
-      this.label(lab, x + 18, y + 26);
-      this.text(val, x + 18, y + 62, { font: F.stat, color, spacing: 0.5 });
+    const cw = (SW - 44) / 3;
+    stats.forEach(([lab, val], i) => {
+      const x = sx + 22 + i * cw;
+      if (i > 0) {
+        ctx.fillStyle = C.line2;
+        ctx.fillRect(x - 10, sy + 104, 1, 40);
+      }
+      this.label(lab, x, sy + 114);
+      this.text(val, x, sy + 138, { font: F.d22, color: i === 0 ? C.gold : C.text, spacing: 0.5 });
     });
     const myId = 'fame:me';
     const myOn = this.isHover(myId);
-    const my = { x: gx, y: S.y + 362, w: 320, h: 48 };
+    const my = { x: sx + 22, y: sy + sh - 20 - 40, w: SW - 44, h: 40 };
     ctx.fillStyle = myOn ? C.goldHi : C.gold;
     ctx.fillRect(my.x, my.y, my.w, my.h);
-    icon(ctx, 'bars', my.x + 18, my.y + 13, 22, C.base, 2);
-    this.text(this.profileBusy ? 'LOADING' : 'VIEW MY FULL PROFILE', my.x + 52, my.y + my.h / 2 + 1, {
+    this.text(this.profileBusy ? 'LOADING' : 'VIEW MY PROFILE', my.x + 18, my.y + my.h / 2 + 1, {
       font: F.button,
-      color: C.base,
+      color: C.ink,
       spacing: 2.4,
     });
-    icon(ctx, 'chevronRight', my.x + my.w - 34, my.y + 14, 20, C.base, 2);
+    icon(ctx, 'chevronRight', my.x + my.w - 32, my.y + 10, 20, C.ink, 2);
     this.zone({
       id: myId,
       ...my,
@@ -2014,26 +2578,26 @@ export class LobbyScene extends Surface {
       },
     });
 
-    const ty = S.y + 470;
-    const tw = S.w - PAD * 2;
     let bx = L;
+    const by = base + 24;
     BOARDS.forEach((b) => {
       const id = `fame:tab:${b.key}`;
       const on = b.key === info.key;
       const hovered = this.isHover(id);
       const text = b.label.toUpperCase();
       const bw = this.width(F.chip, text, 1.6) + 36;
-      const by = S.y + 414;
-      ctx.fillStyle = on ? C.gold : hovered ? C.tileHover : C.tile;
+      ctx.fillStyle = on ? C.goldSoft : hovered ? C.tileHover : C.tile;
       ctx.fillRect(bx, by, bw, 36);
-      if (!on) {
-        ctx.strokeStyle = C.line2;
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 35);
+      ctx.strokeStyle = on ? C.goldLine : C.line2;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 35);
+      if (on) {
+        ctx.fillStyle = C.gold;
+        ctx.fillRect(bx, by + 33, bw, 3);
       }
       this.text(text, bx + bw / 2, by + 19, {
         font: F.chip,
-        color: on ? C.base : hovered ? C.text : C.muted,
+        color: on ? C.text : hovered ? C.text : C.muted,
         spacing: 1.6,
         align: 'center',
       });
@@ -2054,23 +2618,34 @@ export class LobbyScene extends Surface {
       });
       bx += bw + 8;
     });
-    this.sectionHead(`TOP ${info.label.toUpperCase()}`, String(board.length), L, ty, tw);
-    const cols = { num: L + 14, name: L + 76, rank: L + 640, record: L + 1000, rating: L + tw - 14 };
-    const hy = ty + 30;
+    this.text(`${board.length} PLAYERS`, L + W, by + 19, {
+      font: F.label,
+      color: C.faint,
+      spacing: 2.6,
+      align: 'right',
+    });
+
+    const X0 = L;
+    const RW = W;
+    const lt = by + 36;
+    const cols = { num: X0 + 14, name: X0 + 72, rank: X0 + RW * 0.45, record: X0 + RW * 0.68, rating: X0 + RW - 14 };
+    const hy = lt + 30;
     this.label('#', cols.num, hy);
     this.label('Player', cols.name, hy);
     this.label('Rank', cols.rank, hy);
     this.label(info.note, cols.record, hy);
     this.label(info.column, cols.rating, hy, C.faint, 'right');
-    const listY = ty + 50;
-    const listH = S.y + S.h - FOOT_H - 18 - listY;
+    const listY = lt + 46;
+    const listH = bottomY - 20 - listY;
+    const tw = RW;
+    const LX = X0;
     const max = Math.max(0, board.length * BOARD_ROW - listH);
     this.boardScroll = clamp(this.boardScroll, 0, max);
     if (board.length === 0) {
-      icon(ctx, 'crown', L + tw / 2 - 90, listY + 40, 20, C.faint, 2);
+      icon(ctx, 'crown', LX + tw / 2 - 90, listY + 40, 20, C.faint, 2);
       this.text(
         info.key === 'rating' ? 'No ranked matches yet' : 'Nobody on this board yet',
-        L + tw / 2 - 62,
+        LX + tw / 2 - 62,
         listY + 50,
         { font: F.row, color: C.muted },
       );
@@ -2078,7 +2653,7 @@ export class LobbyScene extends Surface {
     }
     ctx.save();
     ctx.beginPath();
-    ctx.rect(L, listY, tw, listH);
+    ctx.rect(LX, listY, tw, listH);
     ctx.clip();
     board.forEach((row, i) => {
       const ry = listY + i * BOARD_ROW - this.boardScroll;
@@ -2091,7 +2666,7 @@ export class LobbyScene extends Surface {
       if (ry >= listY - 1 && ry + BOARD_ROW <= listY + listH + 1)
         this.zone({
           id: rowId,
-          x: L,
+          x: LX,
           y: ry,
           w: tw,
           h: BOARD_ROW - 4,
@@ -2100,17 +2675,21 @@ export class LobbyScene extends Surface {
             void this.openProfile(row.id);
           },
         });
-      ctx.fillStyle = hovered ? C.tileHover : i % 2 === 0 ? C.tile : 'transparent';
-      ctx.fillRect(L, ry, tw, BOARD_ROW - 4);
+      ctx.fillStyle = i === myIndex ? C.goldSoft : hovered ? C.tileHover : i % 2 === 0 ? C.tile : 'transparent';
+      ctx.fillRect(LX, ry, tw, BOARD_ROW - 4);
       if (top3) {
         ctx.fillStyle = C.gold;
-        ctx.fillRect(L, ry, 2, BOARD_ROW - 4);
+        ctx.fillRect(LX, ry, 2, BOARD_ROW - 4);
       }
       const cy = ry + (BOARD_ROW - 4) / 2;
       this.text(String(i + 1).padStart(2, '0'), cols.num, cy + 1, { font: F.d18, color: top3 ? C.gold : C.faint });
       const rowFace = this.face(row.avatar);
       if (rowFace) this.faceFill(rowFace, cols.name + 15, cy, 15);
-      this.text(row.name, cols.name + (rowFace ? 42 : 0), cy, { font: F.row, color: C.text, max: rowFace ? 478 : 520 });
+      this.text(row.name, cols.name + (rowFace ? 42 : 0), cy, {
+        font: F.row,
+        color: C.text,
+        max: cols.rank - cols.name - (rowFace ? 60 : 20),
+      });
       emblem(ctx, tier.name, color, cols.rank + 13, cy, 28);
       this.text(tier.name.toUpperCase(), cols.rank + 36, cy + 1, { font: F.d18, color, spacing: 0.8 });
       this.text(boardNote(row, info.key), cols.record, cy + 1, { font: F.sub, color: C.muted, spacing: 1 });
@@ -2126,13 +2705,13 @@ export class LobbyScene extends Surface {
     if (max > 0) {
       const thumb = Math.max(30, listH * (listH / (board.length * BOARD_ROW)));
       ctx.fillStyle = C.line2;
-      ctx.fillRect(L + tw + 8, listY, 2, listH);
+      ctx.fillRect(LX + tw + 8, listY, 2, listH);
       ctx.fillStyle = C.gold;
-      ctx.fillRect(L + tw + 8, listY + (listH - thumb) * (this.boardScroll / max), 2, thumb);
+      ctx.fillRect(LX + tw + 8, listY + (listH - thumb) * (this.boardScroll / max), 2, thumb);
     }
     this.zone({
       id: 'board:list',
-      x: L,
+      x: LX,
       y: listY,
       w: tw,
       h: listH,
@@ -2156,6 +2735,7 @@ export class LobbyScene extends Surface {
     this.player = response.data;
     this.profileScroll = 0;
     this.profileExpand = null;
+    this.profileTab = 'history';
     if (this.page !== 'profile') {
       this.profileBack = this.page;
       this.go('profile');
@@ -2166,20 +2746,6 @@ export class LobbyScene extends Surface {
     this.invalidate();
   }
 
-  private card(r: Rect, accent = false) {
-    const ctx = this.ctx;
-    ctx.fillStyle = 'rgba(18, 18, 18, 0.92)';
-    ctx.fillRect(r.x, r.y, r.w, r.h);
-    ctx.strokeStyle = accent ? C.goldLine : C.line2;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1);
-  }
-
-  private cardHead(kicker: string, title: string, x: number, y: number) {
-    this.label(kicker, x, y, C.gold);
-    this.text(title, x, y + 25, { font: F.d22, color: C.text, spacing: 1 });
-  }
-
   private modeLabel(key: string) {
     const mode = this.view?.modes.find((m) => m.key === key);
     return (mode ? (mode.tag ? `${mode.tag} ${mode.label}` : mode.label) : key).toUpperCase();
@@ -2188,98 +2754,183 @@ export class LobbyScene extends Surface {
   private drawProfile(S: Rect, now: number) {
     const pr = this.player;
     if (!pr) return Infinity;
+    const ctx = this.ctx;
     const L = S.x + PAD;
     const W = S.w - PAD * 2;
-    const top = S.y + HEAD_H + 22;
-    const bottom = S.y + S.h - FOOT_H - 22;
-    const heroH = 148;
-    const wake = this.profileHero(pr, { x: L, y: top, w: W, h: heroH }, now);
-    const tileY = top + heroH + 14;
-    this.profileTiles(pr, L, tileY, W);
-    const y0 = tileY + 92 + 14;
-    const leftW = 900;
-    this.profileHistory(pr, { x: L, y: y0, w: leftW, h: bottom - y0 });
-    const R = L + leftW + 14;
-    const RW = W - leftW - 14;
-    this.profileHighlights(pr, { x: R, y: y0, w: RW, h: 130 });
-    this.profileRivals(pr, { x: R, y: y0 + 142, w: RW, h: 160 });
-    this.profileModes(pr, { x: R, y: y0 + 314, w: RW, h: bottom - y0 - 314 });
+    const top = S.y + HEAD_H + 20;
+    const bottom = S.y + S.h - FOOT_H - 20;
+    const wake = this.profileHero(pr, { x: L, y: top, w: W, h: 150 }, now);
+    const fade = ctx.createLinearGradient(L, 0, L + W, 0);
+    fade.addColorStop(0, C.line2);
+    fade.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(L, top + 158, W, 1);
+    this.profileTiles(pr, L, top + 178, W);
+
+    const tabY = top + 270;
+    const tabs: { key: 'history' | 'highlights' | 'rivals' | 'modes'; label: string }[] = [
+      { key: 'history', label: 'Match history' },
+      { key: 'highlights', label: 'Highlights' },
+      { key: 'rivals', label: 'Rivals' },
+      { key: 'modes', label: 'Modes & arenas' },
+    ];
+    let tx = L;
+    tabs.forEach((t) => {
+      const id = `profile:tab:${t.key}`;
+      const on = this.profileTab === t.key;
+      const hovered = this.isHover(id);
+      const text = t.label.toUpperCase();
+      const tw = this.width(F.chip, text, 1.6) + 36;
+      ctx.fillStyle = on ? C.goldSoft : hovered ? C.tileHover : C.tile;
+      ctx.fillRect(tx, tabY, tw, 36);
+      ctx.strokeStyle = on ? C.goldLine : C.line2;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tx + 0.5, tabY + 0.5, tw - 1, 35);
+      if (on) {
+        ctx.fillStyle = C.gold;
+        ctx.fillRect(tx, tabY + 33, tw, 3);
+      }
+      this.text(text, tx + tw / 2, tabY + 19, {
+        font: F.chip,
+        color: on || hovered ? C.text : C.muted,
+        spacing: 1.6,
+        align: 'center',
+      });
+      this.zone({
+        id,
+        x: tx,
+        y: tabY,
+        w: tw,
+        h: 36,
+        cursor: 'pointer',
+        click: () => {
+          if (this.profileTab !== t.key) {
+            playSound('select');
+            this.profileTab = t.key;
+          }
+        },
+      });
+      tx += tw + 8;
+    });
+    this.profileForm(pr, L + W, tabY + 18);
+
+    const body: Rect = { x: L, y: tabY + 56, w: W, h: bottom - tabY - 56 };
+    if (this.profileTab === 'history') this.profileHistory(pr, body);
+    else if (this.profileTab === 'highlights') this.profileHighlights(pr, body);
+    else if (this.profileTab === 'rivals') this.profileRivals(pr, body);
+    else this.profileModes(pr, body);
     return wake;
+  }
+
+  private profileForm(pr: PlayerProfile, right: number, cy: number) {
+    const ctx = this.ctx;
+    const form = pr.form;
+    const recent = Array.isArray(pr.recent) ? pr.recent : [];
+    if (!form || form.games <= 0) return;
+    const kd = form.deaths > 0 ? form.kills / form.deaths : form.kills;
+    const delta = `${form.delta > 0 ? '+' : ''}${form.delta} PTS`;
+    let cx = right;
+    cx -=
+      this.text(delta, cx, cy, {
+        font: F.d18,
+        color: form.delta >= 0 ? C.gain : C.loss,
+        align: 'right',
+        spacing: 0.5,
+      }) + 10;
+    cx -= this.label(`Last ${form.games}`, cx, cy, C.faint, 'right') + 26;
+    cx -= this.text(kd.toFixed(2), cx, cy, { font: F.d18, color: C.text, align: 'right', spacing: 0.5 }) + 10;
+    cx -= this.label('K / D', cx, cy, C.faint, 'right') + 26;
+    recent
+      .slice(0, 10)
+      .reverse()
+      .forEach((m, i, list) => {
+        const bx = cx - (list.length - i) * 22;
+        ctx.fillStyle = m.outcome === 'W' ? C.gain : m.outcome === 'L' ? C.loss : C.faint;
+        ctx.fillRect(bx, cy - 9, 16, 18);
+        this.text(m.outcome, bx + 8, cy + 1, { font: F.small, color: C.ink, align: 'center' });
+      });
   }
 
   private profileHero(pr: PlayerProfile, r: Rect, now: number) {
     const ctx = this.ctx;
     const color = safeColor(pr.color, FALLBACK.color);
-    this.card(r, true);
-    this.iconButton('profile:back', 'chevronLeft', r.x + 20, r.y + 20, 36, () => this.go(this.profileBack));
+    this.iconButton('profile:back', 'chevronLeft', r.x, r.y + 4, 36, () => this.go(this.profileBack));
 
-    const ax = r.x + 132;
+    const ax = r.x + 120;
     const ay = r.y + r.h / 2;
+    const halo = ctx.createRadialGradient(ax, ay, 0, ax, ay, 140);
+    halo.addColorStop(0, alpha(color, 0.2));
+    halo.addColorStop(1, alpha(color, 0));
+    ctx.fillStyle = halo;
+    ctx.fillRect(ax - 140, ay - 140, 280, 280);
     ctx.fillStyle = mix(color, 16, 0.72);
     ctx.beginPath();
-    ctx.arc(ax, ay, 50, 0, Math.PI * 2);
+    ctx.arc(ax, ay, 60, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = alpha(color, 0.85);
+    ctx.strokeStyle = alpha(color, 0.9);
     ctx.lineWidth = 2;
     ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ax, ay, 69, 0, Math.PI * 2);
+    ctx.strokeStyle = alpha(color, 0.25);
+    ctx.lineWidth = 1;
+    ctx.stroke();
     const profileFace = this.face(pr.avatar);
-    if (profileFace) this.faceFill(profileFace, ax, ay, 48);
-    else this.text((Array.from(pr.name)[0] ?? '?').toUpperCase(), ax, ay + 2, { font: F.stat, color, align: 'center' });
+    if (profileFace) this.faceFill(profileFace, ax, ay, 58);
+    else this.text((Array.from(pr.name)[0] ?? '?').toUpperCase(), ax, ay + 2, { font: F.big, color, align: 'center' });
     ctx.fillStyle = '#121212';
     ctx.beginPath();
-    ctx.arc(ax + 38, ay + 36, 22, 0, Math.PI * 2);
+    ctx.arc(ax + 46, ay + 44, 24, 0, Math.PI * 2);
     ctx.fill();
-    emblem(ctx, pr.tier, color, ax + 38, ay + 36, 34);
+    emblem(ctx, pr.tier, color, ax + 46, ay + 44, 38);
 
-    const nx = r.x + 208;
-    this.text(pr.name, nx, r.y + 48, { font: F.name, color: C.text, max: 520, rtl: isRtl(pr.name), align: 'left' });
+    const nx = r.x + 220;
+    this.kicker('PLAYER PROFILE', nx, r.y + 22);
+    this.text(pr.name, nx, r.y + 72, { font: F.title, color: C.text, max: 560, rtl: isRtl(pr.name), align: 'left' });
     let tx = nx;
     const sep = () => {
       ctx.fillStyle = C.line2;
-      ctx.fillRect(tx + 12, r.y + 80, 1, 16);
+      ctx.fillRect(tx + 12, r.y + 106, 1, 16);
       tx += 25;
     };
-    tx += this.text(pr.tier.toUpperCase(), tx, r.y + 89, { font: F.chipName, color, spacing: 2.4 });
+    tx += this.text(pr.tier.toUpperCase(), tx, r.y + 115, { font: F.chipName, color, spacing: 2.4 });
     sep();
-    tx += this.text(pr.position ? `#${pr.position} GLOBAL` : 'UNRANKED', tx, r.y + 89, {
+    tx += this.text(pr.position ? `#${pr.position} GLOBAL` : 'UNRANKED', tx, r.y + 115, {
       font: F.chipName,
       color: pr.position && pr.position <= 3 ? C.gold : C.soft,
       spacing: 2.4,
     });
     sep();
-    this.text(`${pr.matches} MATCHES`, tx, r.y + 89, { font: F.chipName, color: C.muted, spacing: 2.4 });
+    this.text(`${pr.matches} MATCHES`, tx, r.y + 115, { font: F.chipName, color: C.muted, spacing: 2.4 });
 
     const span = pr.nextMin !== undefined && pr.nextMin !== null ? Math.max(1, pr.nextMin - pr.tierMin) : 0;
     const part = span > 0 ? clamp((pr.rating - pr.tierMin) / span) : 1;
     const grow = tween(0, part, this.pageAt + 150, 900, now);
-    this.bar(nx, r.y + 116, 440, 6, grow.value, color, 'rgba(255, 255, 255, 0.08)');
-    this.text(`${Math.round(part * 100)}%`, nx + 452, r.y + 119, { font: F.pctB, color: C.gold });
+    this.bar(nx, r.y + 140, 420, 5, grow.value, color, 'rgba(255, 255, 255, 0.08)');
     const nextText =
       pr.nextTier && pr.nextMin !== undefined
         ? `${Math.max(0, pr.nextMin - pr.rating)} PTS TO ${pr.nextTier.toUpperCase()}`
         : 'TOP TIER REACHED';
-    this.text(nextText, nx + 440, r.y + 101, { font: F.small, color: C.faint, spacing: 2, align: 'right' });
+    this.text(nextText, nx + 432, r.y + 143, { font: F.small, color: C.faint, spacing: 2 });
 
-    const sx = r.x + r.w - 330;
+    const gw = 360;
+    const gx = r.x + r.w - gw - 30;
+    const rx = gx - 220;
     ctx.fillStyle = C.line2;
-    ctx.fillRect(sx - 230, r.y + 24, 1, r.h - 48);
-    ctx.fillRect(sx - 20, r.y + 24, 1, r.h - 48);
-    const rx = sx - 205;
-    this.label('Rating', rx, r.y + 40);
+    ctx.fillRect(gx - 34, r.y + 20, 1, r.h - 40);
+    this.label('Rating', rx, r.y + 34);
     this.text(
       String(Math.round(tween(Math.max(0, pr.rating - 150), pr.rating, this.pageAt + 100, 900, now).value)),
       rx,
-      r.y + 84,
-      { font: F.big, color: C.gold, spacing: 0.5 },
+      r.y + 96,
+      { font: F.hero, color: C.gold, spacing: 0.5 },
     );
-    this.text(`PEAK ${pr.peak}`, rx, r.y + 122, { font: F.sub, color: C.muted, spacing: 2 });
+    this.text(`PEAK ${pr.peak}`, rx, r.y + 130, { font: F.sub, color: C.muted, spacing: 2 });
 
-    this.label('Rating trend', sx, r.y + 40);
+    this.label('Rating trend', gx, r.y + 34);
     const trend = Array.isArray(pr.trend) ? pr.trend : [];
-    const gx = sx;
-    const gy = r.y + 56;
-    const gw = 300;
-    const gh = 70;
+    const gy = r.y + 52;
+    const gh = 82;
     if (trend.length < 2) {
       this.text('PLAY MORE MATCHES', gx, gy + gh / 2, { font: F.small, color: C.faint, spacing: 2.4 });
     } else {
@@ -2300,8 +2951,8 @@ export class LobbyScene extends Surface {
       ctx.lineTo(pts[pts.length - 1].x, gy + gh);
       ctx.closePath();
       const fill = ctx.createLinearGradient(0, gy, 0, gy + gh);
-      fill.addColorStop(0, 'rgba(242, 212, 12, 0.18)');
-      fill.addColorStop(1, 'rgba(242, 212, 12, 0)');
+      fill.addColorStop(0, 'rgba(230, 25, 46, 0.18)');
+      fill.addColorStop(1, 'rgba(230, 25, 46, 0)');
       ctx.fillStyle = fill;
       ctx.fill();
       ctx.beginPath();
@@ -2337,58 +2988,27 @@ export class LobbyScene extends Surface {
       ['Deaths', String(pr.deaths), C.text],
       ['K / D', kd.toFixed(2), C.gold],
     ];
-    const gap = 10;
-    const tw = (w - gap * (tiles.length - 1)) / tiles.length;
+    const tw = w / tiles.length;
     tiles.forEach(([lab, val, color], i) => {
-      const tx = x + i * (tw + gap);
-      ctx.fillStyle = 'rgba(18, 18, 18, 0.92)';
-      ctx.fillRect(tx, y, tw, 92);
-      ctx.strokeStyle = i === tiles.length - 1 ? C.goldLine : C.line2;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(tx + 0.5, y + 0.5, tw - 1, 91);
-      this.label(lab, tx + 18, y + 26);
-      this.text(val, tx + 18, y + 62, { font: F.stat, color, spacing: 0.5, max: tw - 30 });
-      if (lab === 'Win rate') this.bar(tx + 18, y + 80, tw - 36, 3, winRate / 100, C.gold, 'rgba(255, 255, 255, 0.08)');
+      const tx = x + i * tw;
+      if (i > 0) {
+        ctx.fillStyle = C.line2;
+        ctx.fillRect(tx, y + 6, 1, 56);
+      }
+      const px = tx + (i === 0 ? 0 : 24);
+      this.label(lab, px, y + 18);
+      this.text(val, px, y + 54, { font: F.stat, color, spacing: 0.5, max: tw - 34 });
+      if (lab === 'Win rate') this.bar(px, y + 70, tw - 48, 3, winRate / 100, C.gold, 'rgba(255, 255, 255, 0.08)');
     });
   }
 
   private profileHistory(pr: PlayerProfile, r: Rect) {
     const ctx = this.ctx;
-    this.card(r);
-    const x = r.x + 22;
-    this.cardHead('Recent', 'MATCH HISTORY', x, r.y + 26);
     const recent = Array.isArray(pr.recent) ? pr.recent : [];
-    const form = pr.form;
-    if (form && form.games > 0) {
-      const right = r.x + r.w - 22;
-      const kd = form.deaths > 0 ? form.kills / form.deaths : form.kills;
-      const delta = `${form.delta > 0 ? '+' : ''}${form.delta} PTS`;
-      let cx = right;
-      cx -=
-        this.text(delta, cx, r.y + 40, {
-          font: F.d18,
-          color: form.delta >= 0 ? C.gain : C.loss,
-          align: 'right',
-          spacing: 0.5,
-        }) + 10;
-      cx -= this.label(`Last ${form.games}`, cx, r.y + 40, C.faint, 'right') + 26;
-      cx -= this.text(kd.toFixed(2), cx, r.y + 40, { font: F.d18, color: C.text, align: 'right', spacing: 0.5 }) + 10;
-      cx -= this.label('K / D', cx, r.y + 40, C.faint, 'right') + 26;
-      recent
-        .slice(0, 10)
-        .reverse()
-        .forEach((m, i, list) => {
-          const bx = cx - (list.length - i) * 22;
-          ctx.fillStyle = m.outcome === 'W' ? C.gain : m.outcome === 'L' ? C.loss : C.faint;
-          ctx.fillRect(bx, r.y + 31, 16, 18);
-          this.text(m.outcome, bx + 8, r.y + 41, { font: F.small, color: C.base, align: 'center' });
-        });
-    }
-
-    const listY = r.y + 72;
-    const listH = r.y + r.h - 14 - listY;
-    const lx = r.x + 14;
-    const lw = r.w - 28;
+    const listY = r.y;
+    const listH = r.h;
+    const lx = r.x;
+    const lw = r.w;
     if (recent.length === 0) {
       icon(ctx, 'clock', r.x + r.w / 2 - 12, listY + listH / 2 - 40, 24, C.faint, 2);
       this.text('No ranked matches yet', r.x + r.w / 2, listY + listH / 2, {
@@ -2482,25 +3102,29 @@ export class LobbyScene extends Surface {
       max: 170,
     });
 
-    this.text(`${m.score} : ${m.against}`, r.x + 250, cy - 6, {
+    this.text(`${m.score} : ${m.against}`, r.x + r.w * 0.26, cy - 6, {
       font: F.d22,
       color: C.text,
       align: 'center',
       spacing: 1,
     });
-    this.text('SCORE', r.x + 250, cy + 16, { font: F.small, color: C.faint, spacing: 2, align: 'center' });
+    this.text('SCORE', r.x + r.w * 0.26, cy + 16, { font: F.small, color: C.faint, spacing: 2, align: 'center' });
 
-    this.text(`${m.kills} / ${m.deaths}`, r.x + 360, cy - 6, { font: F.tileSmall, color: C.text, align: 'center' });
-    this.text('K / D', r.x + 360, cy + 16, { font: F.small, color: C.faint, spacing: 2, align: 'center' });
+    this.text(`${m.kills} / ${m.deaths}`, r.x + r.w * 0.38, cy - 6, {
+      font: F.tileSmall,
+      color: C.text,
+      align: 'center',
+    });
+    this.text('K / D', r.x + r.w * 0.38, cy + 16, { font: F.small, color: C.faint, spacing: 2, align: 'center' });
 
     const enemies = Array.isArray(m.enemies) ? m.enemies : [];
-    this.label('Against', r.x + 450, cy - 9);
+    this.label('Against', r.x + r.w * 0.5, cy - 9);
     const names =
       enemies
         .slice(0, 2)
         .map((e) => e.name)
         .join('   ') + (enemies.length > 2 ? `   +${enemies.length - 2}` : '');
-    this.text(names || 'Unknown', r.x + 450, cy + 12, { font: F.bodyB, color: C.soft, max: 200 });
+    this.text(names || 'Unknown', r.x + r.w * 0.5, cy + 12, { font: F.bodyB, color: C.soft, max: 200 });
 
     const delta = m.delta === 0 ? 'NO CHANGE' : `${m.delta > 0 ? '+' : ''}${m.delta} PTS`;
     this.text(delta, r.x + r.w - 150, cy - 6, {
@@ -2574,66 +3198,77 @@ export class LobbyScene extends Surface {
 
   private profileHighlights(pr: PlayerProfile, r: Rect) {
     const ctx = this.ctx;
-    this.card(r);
-    this.label('Highlights', r.x + 20, r.y + 22, C.gold);
     const arenas = Array.isArray(pr.arenas) ? pr.arenas : [];
     const streakText = pr.streak > 0 && pr.streakKind ? `${pr.streak}${pr.streakKind}` : '0';
-    const items: [string, string, string][] = [
-      ['Best streak', `${pr.bestStreak}W`, C.gold],
-      ['Current streak', streakText, pr.streakKind === 'W' ? C.gain : pr.streakKind === 'L' ? C.loss : C.text],
-      ['Most kills', String(pr.bestKills), C.text],
-      ['Peak rating', String(pr.peak), C.text],
-      ['Top arena', arenas[0] ? arenas[0].name.toUpperCase() : 'NONE', C.text],
-      ['Left early', String(pr.leftEarly), pr.leftEarly > 0 ? C.loss : C.text],
+    const items: [string, string, string, IconName][] = [
+      ['Best streak', `${pr.bestStreak}W`, C.gold, 'trophy'],
+      ['Current streak', streakText, pr.streakKind === 'W' ? C.gain : pr.streakKind === 'L' ? C.loss : C.text, 'bars'],
+      ['Most kills in a match', String(pr.bestKills), C.text, 'target'],
+      ['Peak rating', String(pr.peak), C.text, 'crown'],
+      ['Top arena', arenas[0] ? arenas[0].name.toUpperCase() : 'NONE', C.text, 'users'],
+      ['Left early', String(pr.leftEarly), pr.leftEarly > 0 ? C.loss : C.text, 'clock'],
     ];
-    const gap = 8;
-    const tw = (r.w - 40 - gap * 2) / 3;
-    items.forEach(([lab, val, color], i) => {
-      const tx = r.x + 20 + (i % 3) * (tw + gap);
-      const ty = r.y + 36 + Math.floor(i / 3) * 46;
-      ctx.fillStyle = C.tile;
-      ctx.fillRect(tx, ty, tw, 40);
-      this.text(lab.toUpperCase(), tx + 12, ty + 13, { font: F.small, color: C.faint, spacing: 2 });
-      this.text(val, tx + 12, ty + 29, { font: F.pctB, color, max: tw - 22 });
+    const gap = 14;
+    const tw = (r.w - gap * 2) / 3;
+    const th = Math.min(130, (r.h - gap) / 2);
+    items.forEach(([lab, val, color, glyph], i) => {
+      const tx = r.x + (i % 3) * (tw + gap);
+      const ty = r.y + Math.floor(i / 3) * (th + gap);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+      ctx.fillRect(tx, ty, tw, th);
+      ctx.strokeStyle = C.line2;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+      ctx.fillStyle = i === 0 ? C.gold : C.line2;
+      ctx.fillRect(tx, ty, 3, th);
+      icon(ctx, glyph, tx + tw - 44, ty + 20, 22, i === 0 ? C.gold : C.faint, 2);
+      this.label(lab, tx + 24, ty + 32);
+      this.text(val, tx + 24, ty + th - 30, { font: F.big, color, spacing: 0.5, max: tw - 48 });
     });
   }
 
   private profileRivals(pr: PlayerProfile, r: Rect) {
     const ctx = this.ctx;
-    this.card(r);
-    const half = (r.w - 1) / 2;
-    ctx.fillStyle = C.line2;
-    ctx.fillRect(r.x + half, r.y + 16, 1, r.h - 32);
+    const gap = 14;
+    const half = (r.w - gap) / 2;
     const sides: [string, string, ProfileRival[], string, IconName][] = [
       ['Most killed', 'Your victims', Array.isArray(pr.victims) ? pr.victims : [], C.gain, 'target'],
       ['Nemesis', 'Killed you most', Array.isArray(pr.nemeses) ? pr.nemeses : [], C.loss, 'skull'],
     ];
     sides.forEach(([head, sub, list, color, glyph], side) => {
-      const x = r.x + side * (half + 1) + 18;
-      const w = half - 36;
-      icon(ctx, glyph, x, r.y + 14, 16, color, 2);
-      this.label(head, x + 24, r.y + 22, color);
-      this.text(sub.toUpperCase(), x + w, r.y + 22, { font: F.small, color: C.faint, spacing: 1.6, align: 'right' });
+      const bx = r.x + side * (half + gap);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+      ctx.fillRect(bx, r.y, half, r.h);
+      ctx.strokeStyle = C.line2;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, r.y + 0.5, half - 1, r.h - 1);
+      ctx.fillStyle = color;
+      ctx.fillRect(bx, r.y, 3, r.h);
+      const x = bx + 24;
+      const w = half - 48;
+      icon(ctx, glyph, x, r.y + 20, 20, color, 2);
+      this.text(head.toUpperCase(), x + 30, r.y + 31, { font: F.chip, color: C.text, spacing: 2 });
+      this.text(sub.toUpperCase(), x + w, r.y + 31, { font: F.label, color: C.faint, spacing: 2.6, align: 'right' });
       if (list.length === 0) {
-        this.text('No data yet', x, r.y + 60, { font: F.sub, color: C.faint });
+        this.text('No data yet', x, r.y + 84, { font: F.row, color: C.faint });
         return;
       }
-      list.slice(0, 5).forEach((rival, i) => {
-        const ry = r.y + 50 + i * 22;
+      const rowH = 42;
+      list.slice(0, Math.max(1, Math.floor((r.h - 70) / rowH))).forEach((rival, i) => {
+        const ry = r.y + 62 + i * rowH;
         const id = `rival:${side}:${rival.id}`;
         const on = this.isHover(id);
-        if (on) {
-          ctx.fillStyle = C.tileHover;
-          ctx.fillRect(x - 6, ry - 10, w + 12, 20);
-        }
-        this.text(String(i + 1), x, ry + 1, { font: F.pctB, color: i === 0 ? color : C.faint });
-        this.text(rival.name, x + 20, ry + 1, {
-          font: F.pct,
+        ctx.fillStyle = on ? C.tileHover : i % 2 === 0 ? C.tile : 'transparent';
+        ctx.fillRect(x - 10, ry, w + 20, rowH - 4);
+        const cy = ry + (rowH - 4) / 2;
+        this.text(String(i + 1).padStart(2, '0'), x, cy + 1, { font: F.d18, color: i === 0 ? color : C.faint });
+        this.text(rival.name, x + 44, cy + 1, {
+          font: F.row,
           color: on ? C.text : C.soft,
-          max: w - 76,
+          max: w - 140,
           rtl: isRtl(rival.name),
         });
-        this.text(`${rival.kills} K`, x + w, ry + 1, {
+        this.text(`${rival.kills} KILLS`, x + w, cy + 1, {
           font: F.pctB,
           color: i === 0 ? color : C.muted,
           align: 'right',
@@ -2641,10 +3276,10 @@ export class LobbyScene extends Surface {
         if (rival.id !== pr.id)
           this.zone({
             id,
-            x: x - 6,
-            y: ry - 10,
-            w: w + 12,
-            h: 20,
+            x: x - 10,
+            y: ry,
+            w: w + 20,
+            h: rowH - 4,
             cursor: 'pointer',
             click: () => {
               void this.openProfile(rival.id);
@@ -2655,71 +3290,170 @@ export class LobbyScene extends Surface {
   }
 
   private profileModes(pr: PlayerProfile, r: Rect) {
-    this.card(r);
-    this.label('Modes', r.x + 20, r.y + 22, C.gold);
-    this.label('Games', r.x + r.w - 236, r.y + 22, C.faint, 'right');
-    this.label('Win rate', r.x + r.w - 92, r.y + 22, C.faint, 'right');
-    this.label('K / D', r.x + r.w - 20, r.y + 22, C.faint, 'right');
+    const ctx = this.ctx;
+    const gap = 14;
+    const half = (r.w - gap) / 2;
+    const panel = (x: number, title: string) => {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+      ctx.fillRect(x, r.y, half, r.h);
+      ctx.strokeStyle = C.line2;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + 0.5, r.y + 0.5, half - 1, r.h - 1);
+      ctx.fillStyle = C.gold;
+      ctx.fillRect(x, r.y, 3, r.h);
+      this.text(title, x + 24, r.y + 31, { font: F.chip, color: C.text, spacing: 2 });
+    };
     const modes = Array.isArray(pr.modes) ? pr.modes : [];
-    modes.slice(0, 3).forEach((m, i) => {
-      const y = r.y + 50 + i * 24;
+    const arenas = Array.isArray(pr.arenas) ? pr.arenas : [];
+    const rowH = 42;
+    const fit = Math.max(1, Math.floor((r.h - 90) / rowH));
+
+    const mx = r.x;
+    const mr = mx + half - 24;
+    panel(mx, 'MODES');
+    this.label('Games', mr - 300, r.y + 64, C.faint, 'right');
+    this.label('Win rate', mr - 90, r.y + 64, C.faint, 'right');
+    this.label('K / D', mr, r.y + 64, C.faint, 'right');
+    modes.slice(0, fit).forEach((m, i) => {
+      const y = r.y + 80 + i * rowH;
+      const cy = y + (rowH - 4) / 2;
+      ctx.fillStyle = i % 2 === 0 ? C.tile : 'transparent';
+      ctx.fillRect(mx + 14, y, half - 28, rowH - 4);
       const rate = m.games > 0 ? m.wins / m.games : 0;
       const kd = m.deaths > 0 ? m.kills / m.deaths : m.kills;
-      this.text((m.label || m.key).toUpperCase(), r.x + 20, y, {
-        font: F.pctB,
+      this.text((m.label || m.key).toUpperCase(), mx + 24, cy + 1, {
+        font: F.chip,
         color: m.games > 0 ? C.text : C.faint,
         spacing: 1.4,
       });
-      this.text(String(m.games), r.x + r.w - 236, y, { font: F.pct, color: C.muted, align: 'right' });
-      this.bar(r.x + r.w - 210, y - 2, 70, 4, rate, C.gold, 'rgba(255, 255, 255, 0.08)');
-      this.text(`${Math.round(rate * 100)}%`, r.x + r.w - 92, y, {
+      this.text(String(m.games), mr - 300, cy + 1, { font: F.pctB, color: C.muted, align: 'right' });
+      this.bar(mr - 260, cy - 2, 110, 4, rate, C.gold, 'rgba(255, 255, 255, 0.08)');
+      this.text(`${Math.round(rate * 100)}%`, mr - 90, cy + 1, {
         font: F.pctB,
         color: m.games > 0 ? C.gold : C.faint,
         align: 'right',
       });
-      this.text(kd.toFixed(2), r.x + r.w - 20, y, { font: F.pct, color: C.soft, align: 'right' });
+      this.text(kd.toFixed(2), mr, cy + 1, { font: F.pctB, color: C.soft, align: 'right' });
     });
+    if (modes.length === 0) this.text('No data yet', mx + 24, r.y + 100, { font: F.row, color: C.faint });
+
+    const ax = r.x + half + gap;
+    const ar = ax + half - 24;
+    panel(ax, 'ARENAS');
+    this.label('Games', ar - 200, r.y + 64, C.faint, 'right');
+    this.label('Win rate', ar, r.y + 64, C.faint, 'right');
+    arenas.slice(0, fit).forEach((a, i) => {
+      const y = r.y + 80 + i * rowH;
+      const cy = y + (rowH - 4) / 2;
+      ctx.fillStyle = i % 2 === 0 ? C.tile : 'transparent';
+      ctx.fillRect(ax + 14, y, half - 28, rowH - 4);
+      const rate = a.games > 0 ? a.wins / a.games : 0;
+      this.text(a.name.toUpperCase(), ax + 24, cy + 1, { font: F.chip, color: C.text, spacing: 1.4, max: half - 280 });
+      this.text(String(a.games), ar - 200, cy + 1, { font: F.pctB, color: C.muted, align: 'right' });
+      this.bar(ar - 170, cy - 2, 100, 4, rate, C.gold, 'rgba(255, 255, 255, 0.08)');
+      this.text(`${Math.round(rate * 100)}%`, ar, cy + 1, { font: F.pctB, color: C.gold, align: 'right' });
+    });
+    if (arenas.length === 0) this.text('No data yet', ax + 24, r.y + 100, { font: F.row, color: C.faint });
   }
 
   private drawFriends(S: Rect, v: View) {
     const ctx = this.ctx;
     const leader = v.party.leader;
     const L = S.x + PAD;
-    const top = S.y + HEAD_H + 26;
+    const W = S.w - PAD * 2;
+    const head = S.y + HEAD_H;
     const bottom = S.y + S.h - FOOT_H - 26;
+    const accepted = this.friends.filter((f) => f.status === 'accepted');
+    const incoming = this.friends.filter((f) => f.status === 'incoming');
+    const outgoing = this.friends.filter((f) => f.status === 'outgoing');
+    const online = accepted.filter((f) => f.online);
 
-    const PW = 440;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
-    ctx.fillRect(L, top, PW, bottom - top);
-    ctx.strokeStyle = C.line;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(L + 0.5, top + 0.5, PW - 1, bottom - top - 1);
-    const px = L + 24;
-    const pw = PW - 48;
+    this.kicker('SOCIAL', L, head + 34);
+    this.text('FRIENDS', L, head + 98, { font: F.title, color: C.text, spacing: 0.5 });
+    const sub = `${online.length} online of ${accepted.length} friends`;
+    ctx.fillStyle = online.length ? C.online : '#4a4a4f';
+    ctx.beginPath();
+    ctx.arc(L + 5, head + 132, 4, 0, Math.PI * 2);
+    ctx.fill();
+    this.text(sub, L + 18, head + 133, { font: F.cardSub, color: C.muted });
+
+    const top = head + 26;
+    const fx = L;
+    const fw = W;
+    const filters: { key: 'all' | 'online' | 'requests'; label: string; n: number }[] = [
+      { key: 'all', label: 'ALL', n: this.friends.length },
+      { key: 'online', label: 'ONLINE', n: online.length },
+      { key: 'requests', label: 'REQUESTS', n: incoming.length + outgoing.length },
+    ];
+    let tx = fx + fw;
+    [...filters].reverse().forEach((item) => {
+      const id = `ffilter:${item.key}`;
+      const on = this.friendFilter === item.key;
+      const hovered = this.isHover(id);
+      const lw = this.width(F.button, item.label, 2);
+      const nw = this.width(F.button, String(item.n));
+      const w = 18 + lw + 10 + nw + 12 + 18;
+      tx -= w;
+      ctx.fillStyle = on ? C.goldSoft : hovered ? C.tileHover : C.tile;
+      ctx.fillRect(tx, top + 54, w, 36);
+      ctx.strokeStyle = on ? C.goldLine : C.line2;
+      ctx.strokeRect(tx + 0.5, top + 54.5, w - 1, 35);
+      this.text(item.label, tx + 18, top + 73, {
+        font: F.button,
+        color: on ? C.gold : hovered ? C.text : C.muted,
+        spacing: 2,
+      });
+      const bx = tx + 18 + lw + 10;
+      ctx.fillStyle = on ? C.gold : 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(bx - 6, top + 63, nw + 12, 18);
+      this.text(String(item.n), bx + nw / 2, top + 73, {
+        font: F.button,
+        color: on ? C.ink : C.soft,
+        align: 'center',
+      });
+      this.zone({
+        id,
+        x: tx,
+        y: top + 54,
+        w,
+        h: 36,
+        cursor: 'pointer',
+        click: () => {
+          if (this.friendFilter !== item.key) {
+            playSound('select');
+            this.friendFilter = item.key;
+            this.friendScroll = 0;
+          }
+        },
+      });
+      tx -= 8;
+    });
+
     const active = v.modes.find((m) => m.key === (v.search?.mode ?? this.mode));
     const slots = Math.max(active?.size ?? 1, v.party.members.length);
-    this.label('YOUR SQUAD', px, top + 30, C.gold);
-    this.text('PARTY', px, top + 62, { font: F.tierName, color: C.text, spacing: 4 });
+    const sqY = head + 192;
+    this.label('YOUR SQUAD', L, sqY, C.gold);
     const count = `${v.party.members.length} / ${slots}`;
-    const cw = this.width(F.chip, count) + 24;
-    ctx.fillStyle = C.goldSoft;
-    ctx.fillRect(px + pw - cw, top + 46, cw, 32);
-    this.text(count, px + pw - cw / 2, top + 63, { font: F.chip, color: C.gold, align: 'center' });
-    this.text(
-      leader ? 'You lead this party so invite online friends' : 'The party leader starts the queue',
-      px,
-      top + 96,
-      { font: F.cardSub, color: C.muted, max: pw },
-    );
-
-    let my = top + 124;
-    const rowH = Math.min(76, (bottom - 80 - my) / Math.max(1, slots) - 10);
+    const lw0 = this.width(F.label, 'YOUR SQUAD', 2.6);
+    this.text(count, L + lw0 + 14, sqY, { font: F.label, color: C.muted, spacing: 2.6 });
+    this.text(leader ? 'You lead this party' : 'The party leader starts the queue', L + W, sqY, {
+      font: F.label,
+      color: C.faint,
+      spacing: 2.6,
+      align: 'right',
+    });
+    const leaveW = v.party.members.length > 1 ? 170 : 0;
+    const rowH = 76;
+    const seatGap = 12;
+    const pw = Math.min(360, (W - leaveW - (leaveW ? seatGap : 0) - seatGap * (slots - 1)) / slots);
+    let px = L;
+    const my = sqY + 18;
     for (let i = 0; i < slots; i += 1) {
       const member = v.party.members[i];
       const cy = my + rowH / 2;
       if (member) {
         const color = this.colorOf(member.tier);
-        ctx.fillStyle = member.self ? 'rgba(242, 212, 12, 0.05)' : '#151515';
+        ctx.fillStyle = member.self ? 'rgba(230, 25, 46, 0.05)' : '#151515';
         ctx.fillRect(px, my, pw, rowH);
         ctx.strokeStyle = member.self ? C.goldLine : C.line2;
         ctx.strokeRect(px + 0.5, my + 0.5, pw - 1, rowH - 1);
@@ -2760,7 +3494,7 @@ export class LobbyScene extends Surface {
           }
           this.text(badge, bx + bw / 2, cy + 1, {
             font: F.button,
-            color: member.leader ? C.base : C.gold,
+            color: member.leader ? C.ink : C.gold,
             spacing: 2,
             align: 'center',
           });
@@ -2798,16 +3532,17 @@ export class LobbyScene extends Surface {
           },
         });
       }
-      my += rowH + 10;
+      px += pw + seatGap;
     }
     if (v.party.members.length > 1) {
       const on = this.isHover('party:leave');
-      const by = bottom - 24 - 46;
+      const by = my + (rowH - 46) / 2;
+      const lx = L + W - leaveW;
       ctx.fillStyle = on ? alpha(C.loss, 0.14) : 'rgba(255, 255, 255, 0.035)';
-      ctx.fillRect(px, by, pw, 46);
+      ctx.fillRect(lx, by, leaveW, 46);
       ctx.strokeStyle = on ? alpha(C.loss, 0.6) : C.line2;
-      ctx.strokeRect(px + 0.5, by + 0.5, pw - 1, 45);
-      this.text('LEAVE PARTY', px + pw / 2, by + 24, {
+      ctx.strokeRect(lx + 0.5, by + 0.5, leaveW - 1, 45);
+      this.text('LEAVE PARTY', lx + leaveW / 2, by + 24, {
         font: F.button,
         color: on ? C.loss : C.muted,
         spacing: 2.6,
@@ -2815,9 +3550,9 @@ export class LobbyScene extends Surface {
       });
       this.zone({
         id: 'party:leave',
-        x: px,
+        x: lx,
         y: by,
-        w: pw,
+        w: leaveW,
         h: 46,
         cursor: 'pointer',
         click: () => {
@@ -2826,71 +3561,15 @@ export class LobbyScene extends Surface {
       });
     }
 
-    const R = L + PW + 24;
-    const RW = S.x + S.w - PAD - R;
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.02)';
-    ctx.fillRect(R, top, RW, bottom - top);
-    ctx.strokeStyle = C.line;
-    ctx.strokeRect(R + 0.5, top + 0.5, RW - 1, bottom - top - 1);
-    const fx = R + 24;
-    const fw = RW - 48;
-    const accepted = this.friends.filter((f) => f.status === 'accepted');
-    const incoming = this.friends.filter((f) => f.status === 'incoming');
-    const outgoing = this.friends.filter((f) => f.status === 'outgoing');
-    const online = accepted.filter((f) => f.online);
-    this.label('SOCIAL', fx, top + 30, C.gold);
-    this.text('FRIENDS', fx, top + 62, { font: F.tierName, color: C.text, spacing: 4 });
-    this.text(`${online.length} online of ${accepted.length}`, fx, top + 96, { font: F.cardSub, color: C.muted });
-
-    const filters: { key: 'all' | 'online' | 'requests'; label: string; n: number }[] = [
-      { key: 'all', label: 'ALL', n: this.friends.length },
-      { key: 'online', label: 'ONLINE', n: online.length },
-      { key: 'requests', label: 'REQUESTS', n: incoming.length + outgoing.length },
-    ];
-    let tx = fx + fw;
-    [...filters].reverse().forEach((item) => {
-      const id = `ffilter:${item.key}`;
-      const on = this.friendFilter === item.key;
-      const hovered = this.isHover(id);
-      const lw = this.width(F.button, item.label, 2);
-      const nw = this.width(F.button, String(item.n));
-      const w = 18 + lw + 10 + nw + 12 + 18;
-      tx -= w;
-      ctx.fillStyle = on ? C.goldSoft : hovered ? C.tileHover : C.tile;
-      ctx.fillRect(tx, top + 46, w, 36);
-      ctx.strokeStyle = on ? C.goldLine : C.line2;
-      ctx.strokeRect(tx + 0.5, top + 46.5, w - 1, 35);
-      this.text(item.label, tx + 18, top + 65, {
-        font: F.button,
-        color: on ? C.gold : hovered ? C.text : C.muted,
-        spacing: 2,
-      });
-      const bx = tx + 18 + lw + 10;
-      ctx.fillStyle = on ? C.gold : 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(bx - 6, top + 55, nw + 12, 18);
-      this.text(String(item.n), bx + nw / 2, top + 65, {
-        font: F.button,
-        color: on ? C.base : C.soft,
-        align: 'center',
-      });
-      this.zone({
-        id,
-        x: tx,
-        y: top + 46,
-        w,
-        h: 36,
-        cursor: 'pointer',
-        click: () => {
-          if (this.friendFilter !== item.key) {
-            playSound('select');
-            this.friendFilter = item.key;
-            this.friendScroll = 0;
-          }
-        },
-      });
-      tx -= 8;
-    });
-
+    const lhY = my + rowH + 44;
+    this.label('FRIENDS LIST', L, lhY, C.gold);
+    ctx.fillStyle = C.line;
+    ctx.fillRect(
+      L + this.width(F.label, 'FRIENDS LIST', 2.6) + 16,
+      lhY - 1,
+      W - this.width(F.label, 'FRIENDS LIST', 2.6) - 16,
+      1,
+    );
     const sorted = [...accepted].sort((a, b) => Number(b.online) - Number(a.online) || Number(a.busy) - Number(b.busy));
     let entries: { f: Friend; kind: 'incoming' | 'accepted' | 'outgoing' }[] = [
       ...incoming.map((f) => ({ f, kind: 'incoming' as const })),
@@ -2900,10 +3579,8 @@ export class LobbyScene extends Surface {
     if (this.friendFilter === 'online') entries = entries.filter((e) => e.kind === 'accepted' && e.f.online);
     if (this.friendFilter === 'requests') entries = entries.filter((e) => e.kind !== 'accepted');
 
-    const listY = top + 120;
+    const listY = lhY + 22;
     const listH = bottom - 20 - listY;
-    ctx.fillStyle = C.line;
-    ctx.fillRect(fx, listY - 14, fw, 1);
     if (entries.length === 0) {
       const cx = fx + fw / 2;
       const cy = listY + listH / 2 - 30;
@@ -2927,9 +3604,9 @@ export class LobbyScene extends Surface {
       return;
     }
 
-    const cols = 2;
+    const cols = 3;
     const gap = 12;
-    const cardW = (fw - gap) / cols;
+    const cardW = (fw - gap * (cols - 1)) / cols;
     const cardH = 84;
     const rows = Math.ceil(entries.length / cols);
     const content = rows * (cardH + gap) - gap;
@@ -2960,9 +3637,9 @@ export class LobbyScene extends Surface {
     if (max > 0) {
       const thumb = Math.max(30, listH * (listH / content));
       ctx.fillStyle = C.line2;
-      ctx.fillRect(R + RW - 12, listY, 3, listH);
+      ctx.fillRect(fx + fw + 14, listY, 3, listH);
       ctx.fillStyle = C.gold;
-      ctx.fillRect(R + RW - 12, listY + (listH - thumb) * (this.friendScroll / max), 3, thumb);
+      ctx.fillRect(fx + fw + 14, listY + (listH - thumb) * (this.friendScroll / max), 3, thumb);
     }
   }
 
@@ -2978,7 +3655,7 @@ export class LobbyScene extends Surface {
     const hovered = this.isHover(rowId);
     const color = this.colorOf(f.tier);
     const cy = r.y + r.h / 2;
-    ctx.fillStyle = kind === 'incoming' ? 'rgba(242, 212, 12, 0.06)' : hovered ? '#1a1a1a' : '#151515';
+    ctx.fillStyle = kind === 'incoming' ? 'rgba(230, 25, 46, 0.06)' : hovered ? '#1a1a1a' : '#151515';
     ctx.fillRect(r.x, r.y, r.w, r.h);
     ctx.strokeStyle = kind === 'incoming' ? C.goldLine : hovered ? 'rgba(236, 236, 236, 0.2)' : C.line2;
     ctx.lineWidth = 1;
@@ -3142,7 +3819,7 @@ export class LobbyScene extends Surface {
     }
     this.text(label, x + w / 2, y + 19, {
       font: F.button,
-      color: solid || on ? C.base : C.gold,
+      color: solid || on ? C.ink : C.gold,
       spacing: 2.2,
       align: 'center',
     });
@@ -3185,7 +3862,7 @@ export class LobbyScene extends Surface {
     ctx.save();
     ctx.globalAlpha *= t;
     ctx.translate(0, (1 - t) * 16);
-    this.backdrop(S, this.art());
+    this.backdrop(S);
 
     const L = S.x + PAD;
     let tx = L;
@@ -3279,7 +3956,7 @@ export class LobbyScene extends Surface {
     ctx.translate(mid, vy + 22);
     const k = 1 + easeOut(pulse) * 0.12;
     ctx.scale(k, k);
-    this.text(String(left), 0, 0, { font: F.stat, color: C.base, align: 'center' });
+    this.text(String(left), 0, 0, { font: F.stat, color: C.ink, align: 'center' });
     ctx.restore();
     this.text('STARTING', mid, vy + 66, { font: F.small, color: C.faint, spacing: 3, align: 'center' });
 
@@ -3430,7 +4107,7 @@ export class LobbyScene extends Surface {
     ctx.save();
     ctx.globalAlpha *= t;
     ctx.translate(0, (1 - t) * 16);
-    this.backdrop(S, this.art());
+    this.backdrop(S);
 
     const chosen = this.chosen;
     const L = S.x + PAD;
@@ -3568,7 +4245,7 @@ export class LobbyScene extends Surface {
       ctx.fillStyle = shade;
       ctx.fillRect(x, gy, cw, ch);
       if (part > 0) {
-        ctx.fillStyle = winner || picked ? 'rgba(242, 212, 12, 0.16)' : 'rgba(236, 236, 236, 0.07)';
+        ctx.fillStyle = winner || picked ? 'rgba(230, 25, 46, 0.16)' : 'rgba(236, 236, 236, 0.07)';
         ctx.fillRect(x, gy + ch - 6, cw * part, 6);
         ctx.fillStyle = winner || picked ? C.gold : C.soft;
         ctx.fillRect(x, gy + ch - 3, cw * part, 3);
@@ -3612,7 +4289,7 @@ export class LobbyScene extends Surface {
         }
         this.text(label, bx + bw / 2, gy + 31, {
           font: F.tag,
-          color: winner ? C.base : C.gold,
+          color: winner ? C.ink : C.gold,
           spacing: 2.2,
           align: 'center',
         });

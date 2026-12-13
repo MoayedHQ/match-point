@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { subscribe } from './core/nui';
 import { playSound } from './core/audio';
-import { LobbyCanvas, MatchCanvas } from './apps/lobby/Scenes';
+import { InviteCanvas, LobbyCanvas, MatchCanvas } from './apps/lobby/Scenes';
 
-type Windowed = 'lobby' | 'match';
+type Windowed = 'lobby' | 'match' | 'invite';
 
 interface AppState {
   open: boolean;
@@ -14,6 +14,7 @@ interface AppState {
 const initial: Record<Windowed, AppState> = {
   lobby: { open: false, nonce: 0, payload: null },
   match: { open: false, nonce: 0, payload: null },
+  invite: { open: false, nonce: 0, payload: null },
 };
 
 const SILENT = new Set<Windowed>(['match']);
@@ -40,6 +41,7 @@ export function Root() {
     <>
       {apps.lobby.open && <LobbyCanvas key={apps.lobby.nonce} payload={apps.lobby.payload} />}
       {apps.match.open && <MatchCanvas key={apps.match.nonce} payload={apps.match.payload} />}
+      {apps.invite.open && <InviteCanvas key={apps.invite.nonce} payload={apps.invite.payload} />}
     </>
   );
 }

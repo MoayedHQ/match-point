@@ -1,7 +1,6 @@
 MPConfig = MPConfig or {}
 
 MPConfig.Ranked = {
-    MenuKey = 'F2',
     StartRating = 1000,
     KFactor = 32,
     PlacementMatches = 8,
