@@ -7,40 +7,6 @@ local joining = {}
 local paused = false
 local nextId = 0
 local lastRefresh = 0
-local FONT_TITLE = "font-family='Impact,Haettenschweiler,Arial Narrow,sans-serif'"
-local FONT_TEXT = "font-family='Arial,Helvetica,sans-serif'"
-local TILE_X = { 48, 252, 456, 660 }
-
-local BANNER = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 392'><rect width='900' height='392' rx='22' fill='#101010'/>"
-    .. "<polygon points='52,0 124,0 119,10 47,10' fill='#f2d40c'/>"
-    .. "<text x='48' y='66' "
-    .. FONT_TEXT
-    .. " font-size='15' font-weight='700' fill='#f2d40c' letter-spacing='6'>CONNECTION QUEUE</text>"
-    .. "<text x='46' y='142' "
-    .. FONT_TITLE
-    .. " font-size='78' fill='#ececec' letter-spacing='1'>%s</text>"
-    .. "<text x='852' y='142' text-anchor='end' "
-    .. FONT_TITLE
-    .. " font-size='78' fill='#f2d40c'>%d%%</text>"
-    .. '%s'
-    .. "<rect x='48' y='300' width='804' height='8' rx='4' fill='#1b1b1b'/><rect x='48' y='300' width='%d' height='8' rx='4' fill='#f2d40c'/>"
-    .. "<text x='48' y='348' "
-    .. FONT_TEXT
-    .. " font-size='17' fill='#ececec' fill-opacity='.62'>%s</text></svg>"
-
-local TILE = "<rect x='%d' y='176' width='192' height='96' rx='14' fill='#1b1b1b'/>"
-    .. "<text x='%d' y='208' "
-    .. FONT_TEXT
-    .. " font-size='13' font-weight='700' fill='#ececec' fill-opacity='.62' letter-spacing='3'>%s</text>"
-    .. "<text x='%d' y='252' "
-    .. FONT_TITLE
-    .. " font-size='36' fill='%s'>%s</text>"
-
-local XML = { ['&'] = '&amp;', ['<'] = '&lt;', ['>'] = '&gt;', ["'"] = '&#39;', ['"'] = '&quot;' }
-
-local function xml(text)
-    return (tostring(text):gsub('[&<>\'"]', XML))
-end
 
 local function maxSlots()
     return GetConvarInt('sv_maxclients', 48)
@@ -149,59 +115,25 @@ local function formatTime(seconds)
     return ('%02d:%02d'):format(math.floor(seconds / 60), seconds % 60)
 end
 
-local function banner(progress, stats, status)
-    local tiles = {}
-    for i, item in ipairs(stats) do
-        local x = TILE_X[i]
-        tiles[i] = TILE:format(x, x + 18, xml(item[1]), x + 18, i == 1 and '#f2d40c' or '#ececec', xml(item[2]))
-    end
-    local svg = BANNER:format(xml(MPConfig.Core.ServerName), progress, table.concat(tiles), math.max(8, math.floor(progress * 8.04)), xml(status))
-    local encoded = svg:gsub('[%%#<>"%s]', function(c)
-        return ('%%%02X'):format(c:byte())
-    end)
-    return 'data:image/svg+xml;charset=utf-8,' .. encoded
-end
-
-local function buildCard(entry, now)
-    local progress = math.floor(((entry.peak - entry.position + 1) / math.max(entry.peak, 1)) * 100 + 0.5)
+local function buildMessage(entry, now)
     local countdown = entry.readyAt - now
-    if countdown > 0 then
-        progress = math.min(progress, math.floor((1 - countdown / cfg.MinWaitSeconds) * 100))
-    end
-    progress = math.max(0, math.min(100, progress))
     local status
     if paused then
-        status = 'Staff paused the queue. Your place is safe.'
+        status = 'The queue is paused by staff. Your place is safe.'
     elseif countdown > 0 then
-        status = ('Preparing your connection  %ds'):format(countdown)
+        status = ('Preparing your connection... %ds'):format(countdown)
     else
-        status = cfg.Tips[math.floor(now / 12) % #cfg.Tips + 1]
+        status = 'Please wait, you will join automatically.'
     end
-    local stats = {
-        { 'POSITION', ('%d / %d'):format(entry.position, #entries) },
-        { 'WAITING', formatTime(now - entry.enteredAt) },
-        { 'PRIORITY', tierOf(entry.points) },
-        { 'ONLINE', ('%d / %d'):format(GetNumPlayerIndices(), maxSlots()) },
-    }
-    local body = {
-        {
-            type = 'Image',
-            url = banner(progress, stats, status),
-            size = 'stretch',
-            altText = ('Connection queue. Position %s. %s'):format(stats[1][2], status),
-        },
-    }
-    local card = {
-        type = 'AdaptiveCard',
-        version = '1.2',
-        ['$schema'] = 'http://adaptivecards.io/schemas/adaptive-card.json',
-        body = body,
-    }
-    local invite = MPServerConfig.Discord.InviteUrl
-    if invite then
-        card.actions = { { type = 'Action.OpenUrl', title = 'Join our Discord', url = invite } }
-    end
-    return json.encode(card)
+    return ((MPConfig.Core.ServerName ~= '' and (MPConfig.Core.ServerName .. ' | ') or '') .. 'You are in queue: %d / %d | Waiting %s | Priority: %s | Online: %d / %d\n%s'):format(
+        entry.position,
+        #entries,
+        formatTime(now - entry.enteredAt),
+        tierOf(entry.points),
+        GetNumPlayerIndices(),
+        maxSlots(),
+        status
+    )
 end
 
 local function waitLoop(src, entry, deferrals)
@@ -220,7 +152,7 @@ local function waitLoop(src, entry, deferrals)
         local now = os.time()
         if now < entry.readyAt or now - shownAt >= cfg.CardInterval then
             shownAt = now
-            deferrals.presentCard(buildCard(entry, now))
+            deferrals.update(buildMessage(entry, now))
         end
         Wait(1000)
         refresh(false)
