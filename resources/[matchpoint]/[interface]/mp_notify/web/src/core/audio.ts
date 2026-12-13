@@ -1,3 +1,8 @@
+import infoUrl from '../assets/sounds/info.ogg';
+import successUrl from '../assets/sounds/success.ogg';
+import warningUrl from '../assets/sounds/warning.ogg';
+import errorUrl from '../assets/sounds/error.ogg';
+
 export type SoundName =
   | 'hover'
   | 'select'
@@ -192,4 +197,167 @@ export function playSound(name: SoundName) {
     }
     window.setTimeout(() => master.disconnect(), (end + 0.2) * 1000);
   } catch {}
+}
+
+export type ChimeName = 'info' | 'success' | 'warning' | 'error';
+
+interface Note {
+  freq: number;
+  at: number;
+  length: number;
+  gain: number;
+}
+
+const CHIMES: Record<ChimeName, { notes: Note[]; thud?: number }> = {
+  info: {
+    notes: [
+      { freq: 783.99, at: 0, length: 0.5, gain: 0.5 },
+      { freq: 1174.66, at: 0.09, length: 0.75, gain: 0.46 },
+    ],
+  },
+  success: {
+    notes: [
+      { freq: 1046.5, at: 0, length: 0.4, gain: 0.42 },
+      { freq: 1318.51, at: 0.075, length: 0.45, gain: 0.42 },
+      { freq: 1567.98, at: 0.15, length: 0.85, gain: 0.44 },
+    ],
+  },
+  warning: {
+    notes: [
+      { freq: 880, at: 0, length: 0.3, gain: 0.48 },
+      { freq: 880, at: 0.15, length: 0.6, gain: 0.48 },
+    ],
+  },
+  error: {
+    notes: [
+      { freq: 659.25, at: 0, length: 0.35, gain: 0.46 },
+      { freq: 523.25, at: 0.12, length: 0.7, gain: 0.46 },
+    ],
+    thud: 0.3,
+  },
+};
+
+const PARTIALS: [number, number, number][] = [
+  [1, 1, 1],
+  [2, 0.32, 0.55],
+  [3.01, 0.1, 0.3],
+  [4.18, 0.045, 0.18],
+];
+
+let lastChime = 0;
+
+export function playChime(name: ChimeName) {
+  const chime = CHIMES[name];
+  if (!chime) return;
+  const stamp = performance.now();
+  if (stamp - lastChime < 140) return;
+  lastChime = stamp;
+  try {
+    context ??= new AudioContext();
+    const ctx = context;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => undefined);
+    const out = ctx.createGain();
+    out.gain.value = 0.34;
+    const tone = ctx.createBiquadFilter();
+    tone.type = 'lowpass';
+    tone.frequency.value = 7000;
+    const echo = ctx.createDelay(0.5);
+    echo.delayTime.value = 0.11;
+    const feedback = ctx.createGain();
+    feedback.gain.value = 0.26;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.2;
+    tone.connect(out);
+    tone.connect(echo);
+    echo.connect(feedback).connect(echo);
+    echo.connect(wet).connect(out);
+    out.connect(ctx.destination);
+
+    const base = ctx.currentTime + 0.01;
+    let end = 0;
+    for (const note of chime.notes) {
+      const t0 = base + note.at;
+      for (const [ratio, level, life] of PARTIALS) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t1 = t0 + note.length * life;
+        osc.type = 'sine';
+        osc.frequency.value = note.freq * ratio;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(note.gain * level, t0 + 0.004);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t1);
+        osc.connect(gain).connect(tone);
+        osc.start(t0);
+        osc.stop(t1 + 0.02);
+      }
+      end = Math.max(end, note.at + note.length);
+    }
+    if (chime.thud) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(150, base);
+      osc.frequency.exponentialRampToValueAtTime(70, base + 0.14);
+      gain.gain.setValueAtTime(0.0001, base);
+      gain.gain.exponentialRampToValueAtTime(chime.thud, base + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, base + 0.16);
+      osc.connect(gain).connect(out);
+      osc.start(base);
+      osc.stop(base + 0.18);
+    }
+    window.setTimeout(() => out.disconnect(), (end + 1.2) * 1000);
+  } catch {}
+}
+
+const CLIPS: Record<ChimeName, string> = { info: infoUrl, success: successUrl, warning: warningUrl, error: errorUrl };
+const clipBuffers = new Map<ChimeName, AudioBuffer | null>();
+const clipLoads = new Map<ChimeName, Promise<AudioBuffer | null>>();
+let lastClip = 0;
+
+function loadClip(name: ChimeName) {
+  let pending = clipLoads.get(name);
+  if (!pending) {
+    pending = fetch(CLIPS[name])
+      .then((response) => response.arrayBuffer())
+      .then((data) => {
+        context ??= new AudioContext();
+        return context.decodeAudioData(data);
+      })
+      .catch(() => null)
+      .then((buffer) => {
+        clipBuffers.set(name, buffer);
+        return buffer;
+      });
+    clipLoads.set(name, pending);
+  }
+  return pending;
+}
+
+export function preloadNotifySounds() {
+  (Object.keys(CLIPS) as ChimeName[]).forEach((name) => void loadClip(name));
+}
+
+export function playNotifySound(name: ChimeName) {
+  const stamp = performance.now();
+  if (stamp - lastClip < 140) return;
+  lastClip = stamp;
+  void loadClip(name).then((buffer) => {
+    if (!buffer || !context) {
+      playChime(name);
+      return;
+    }
+    try {
+      const ctx = context;
+      if (ctx.state === 'suspended') ctx.resume().catch(() => undefined);
+      const source = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      gain.gain.value = 0.55;
+      source.connect(gain).connect(ctx.destination);
+      source.onended = () => gain.disconnect();
+      source.start();
+    } catch {
+      playChime(name);
+    }
+  });
 }

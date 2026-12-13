@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { subscribe } from '../../core/nui';
-import { playSound } from '../../core/audio';
+import { t } from '../../core/i18n';
+import { playNotifySound, preloadNotifySounds } from '../../core/audio';
 import { Icon, type IconName } from '../../components/Icon';
 import styles from './notify.module.css';
 
@@ -10,6 +11,7 @@ interface Toast {
   id: number;
   message: string;
   type: Kind;
+  duration: number;
   leaving: boolean;
 }
 
@@ -18,6 +20,8 @@ let sequence = 0;
 
 export function Notify() {
   const [toasts, setToasts] = useState<Toast[]>([]);
+
+  useEffect(() => preloadNotifySounds(), []);
 
   useEffect(
     () =>
@@ -30,8 +34,8 @@ export function Notify() {
           : 'info';
         const id = ++sequence;
         const duration = Math.min(Math.max(Number(payload.duration) || 4500, 1000), 15000);
-        playSound(type === 'error' ? 'error' : type === 'success' ? 'success' : 'navigate');
-        setToasts((list) => [...list.slice(-4), { id, message: payload.message!, type, leaving: false }]);
+        playNotifySound(type);
+        setToasts((list) => [...list.slice(-4), { id, message: t(payload.message!), type, duration, leaving: false }]);
         window.setTimeout(
           () => setToasts((list) => list.map((t) => (t.id === id ? { ...t, leaving: true } : t))),
           duration,
@@ -44,14 +48,14 @@ export function Notify() {
   return (
     <div className={styles.stack}>
       {toasts.map((toast) => (
-        <div
-          key={toast.id}
-          className={`glass ${styles.toast} ${styles[toast.type]} ${toast.leaving ? styles.leaving : ''}`}
-        >
+        <div key={toast.id} className={`${styles.toast} ${toast.leaving ? styles.leaving : ''}`}>
           <span className={styles.icon}>
-            <Icon name={ICONS[toast.type]} size={15} />
+            <Icon name={ICONS[toast.type]} size={20} />
           </span>
-          <span className={styles.text}>{toast.message}</span>
+          <span className={styles.text} dir="auto">
+            {toast.message}
+          </span>
+          <span className={styles.timer} style={{ animationDuration: `${toast.duration}ms` }} />
         </div>
       ))}
     </div>
