@@ -68,6 +68,7 @@ export interface Category {
   key: string;
   label: string;
   camera: string;
+  showcase?: string;
   rotateBack?: boolean;
   sections: Section[];
 }
@@ -288,10 +289,17 @@ export const GROUPS: Group[] = [
         key: 'arms',
         label: 'Arms & gloves',
         camera: 'upper',
+        showcase: 'arm',
         sections: one('arms', 'Arms & gloves', piece('components', '3')),
       },
       { key: 'pants', label: 'Pants', camera: 'lower', sections: one('pants', 'Pants', piece('components', '4')) },
-      { key: 'shoes', label: 'Shoes', camera: 'feet', sections: one('shoes', 'Shoes', piece('components', '6')) },
+      {
+        key: 'shoes',
+        label: 'Shoes',
+        camera: 'feet',
+        showcase: 'feet',
+        sections: one('shoes', 'Shoes', piece('components', '6')),
+      },
       { key: 'armor', label: 'Vest', camera: 'upper', sections: one('armor', 'Vest', piece('components', '9')) },
       {
         key: 'bags',
@@ -300,7 +308,13 @@ export const GROUPS: Group[] = [
         rotateBack: true,
         sections: one('bags', 'Bag', piece('components', '5')),
       },
-      { key: 'masks', label: 'Mask', camera: 'face', sections: one('masks', 'Mask', piece('components', '1')) },
+      {
+        key: 'masks',
+        label: 'Mask',
+        camera: 'face',
+        showcase: 'head',
+        sections: one('masks', 'Mask', piece('components', '1')),
+      },
     ],
   },
   {
@@ -308,20 +322,46 @@ export const GROUPS: Group[] = [
     label: 'Extras',
     icon: 'crown',
     items: [
-      { key: 'hats', label: 'Hat', camera: 'face', sections: one('hats', 'Hat', piece('props', '0')) },
-      { key: 'glasses', label: 'Glasses', camera: 'face', sections: one('glasses', 'Glasses', piece('props', '1')) },
-      { key: 'ears', label: 'Earrings', camera: 'face', sections: one('ears', 'Earrings', piece('props', '2')) },
+      {
+        key: 'hats',
+        label: 'Hat',
+        camera: 'face',
+        showcase: 'head',
+        sections: one('hats', 'Hat', piece('props', '0')),
+      },
+      {
+        key: 'glasses',
+        label: 'Glasses',
+        camera: 'face',
+        showcase: 'head',
+        sections: one('glasses', 'Glasses', piece('props', '1')),
+      },
+      {
+        key: 'ears',
+        label: 'Earrings',
+        camera: 'face',
+        showcase: 'head',
+        sections: one('ears', 'Earrings', piece('props', '2')),
+      },
       {
         key: 'neck',
         label: 'Chains & ties',
         camera: 'upper',
+        showcase: 'chest',
         sections: one('neck', 'Chains & ties', piece('components', '7')),
       },
-      { key: 'watches', label: 'Watch', camera: 'upper', sections: one('watches', 'Watch', piece('props', '6')) },
+      {
+        key: 'watches',
+        label: 'Watch',
+        camera: 'upper',
+        showcase: 'wrist',
+        sections: one('watches', 'Watch', piece('props', '6')),
+      },
       {
         key: 'bracelets',
         label: 'Bracelet',
         camera: 'upper',
+        showcase: 'wrist',
         sections: one('bracelets', 'Bracelet', piece('props', '7')),
       },
     ],

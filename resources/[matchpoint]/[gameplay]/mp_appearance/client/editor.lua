@@ -71,17 +71,21 @@ local function options(ped)
     for _, propId in ipairs(config.PropIds) do
         out.props[tostring(propId)] = GetNumberOfPedPropDrawableVariations(ped, propId)
     end
+
     for i = 0, M.OVERLAYS - 1 do
         out.overlays[tostring(i)] = GetPedHeadOverlayNum(i)
     end
+
     for i = 0, math.min(GetNumHairColors(), 64) - 1 do
         local r, g, b = GetPedHairRgbColor(i)
         out.hairRgb[#out.hairRgb + 1] = ('#%02x%02x%02x'):format(r, g, b)
     end
+
     for i = 0, math.min(GetNumMakeupColors(), 64) - 1 do
         local r, g, b = GetPedMakeupRgbColor(i)
         out.makeupRgb[#out.makeupRgb + 1] = ('#%02x%02x%02x'):format(r, g, b)
     end
+
     out.hairStyles = out.components['2']
     return out
 end
@@ -91,6 +95,36 @@ local function around(x, y, z)
     local sin, cos = math.sin(h), math.cos(h)
     local c = editor.anchor
     return vector3(c.x + cos * x - sin * y, c.y + sin * x + cos * y, c.z + z)
+end
+
+local function offsetFrom(base, x, y, z)
+    local h = math.rad(editor.heading)
+    local sin, cos = math.sin(h), math.cos(h)
+    return vector3(base.x + cos * x - sin * y, base.y + sin * x + cos * y, base.z + z)
+end
+
+local BONE_TAGS = {
+    SKEL_R_Hand = 57005,
+    SKEL_L_Hand = 18905,
+    SKEL_R_Forearm = 43810,
+    SKEL_L_Forearm = 61163,
+    SKEL_Head = 31086,
+    SKEL_Neck_1 = 39317,
+    SKEL_Spine3 = 24818,
+    SKEL_L_Foot = 14201,
+    SKEL_R_Foot = 52301,
+}
+
+local function boneWorld(ped, name)
+    local tag = type(name) == 'number' and name or BONE_TAGS[name]
+    if not tag then
+        return nil
+    end
+    local idx = GetPedBoneIndex(ped, tag)
+    if not idx or idx == -1 then
+        return nil
+    end
+    return GetPedBoneCoords(ped, tag, 0.0, 0.0, 0.0)
 end
 
 local function buildCamera()
@@ -121,6 +155,69 @@ local function applyCamera(interpolate)
     end
     editor.cam = nextCam
     RenderScriptCams(true, false, 0, true, true)
+end
+
+local function stopShowcase()
+    if not editor or not editor.showcase then
+        return
+    end
+    editor.showcase = nil
+    local ped = PlayerPedId()
+    ClearPedTasks(ped)
+    applyCamera(true)
+end
+
+local function startShowcase(key)
+    if not editor then
+        return
+    end
+
+    local entry = config.Showcase and config.Showcase[key]
+    if not entry then
+        return stopShowcase()
+    end
+
+    if editor.showcase and editor.showcase.key == key then
+        return
+    end
+    
+    editor.showcase = { key = key, entry = entry }
+    local ped = PlayerPedId()
+    ClearPedTasks(ped)
+    if entry.anim then
+        local dict, name, flag = entry.anim[1], entry.anim[2], entry.anim[3] or 49
+        RequestAnimDict(dict)
+        local started = GetGameTimer()
+        CreateThread(function()
+            while not HasAnimDictLoaded(dict) and GetGameTimer() - started < 1000 do
+                Wait(0)
+            end
+            if HasAnimDictLoaded(dict) and editor and editor.showcase and editor.showcase.key == key then
+                TaskPlayAnim(ped, dict, name, 8.0, -8.0, -1, flag, 0.0, false, false, false)
+            end
+        end)
+    end
+end
+
+local function driveShowcase(session)
+    local ped = PlayerPedId()
+    local entry = session.showcase.entry
+    local base = boneWorld(ped, entry.bone) or session.anchor
+    local scale = 1.0 - session.zoom
+    local pos = offsetFrom(base, entry.cam[1], entry.cam[2] * scale, entry.cam[3])
+    local pt = entry.point or { 0.0, 0.0, 0.0 }
+    local tgt = offsetFrom(base, pt[1], pt[2], pt[3])
+    if session.cam and DoesCamExist(session.cam) then
+        local cur = GetCamCoord(session.cam)
+        SetCamCoord(
+            session.cam,
+            cur.x + (pos.x - cur.x) * 0.2,
+            cur.y + (pos.y - cur.y) * 0.2,
+            cur.z + (pos.z - cur.z) * 0.2
+        )
+        PointCamAtCoord(session.cam, tgt.x, tgt.y, tgt.z)
+        SetCamFov(session.cam, entry.fov or 30.0)
+    end
 end
 
 local function hold(ped)
@@ -181,6 +278,9 @@ local function startStudio(session)
                     end
                 end
             end
+            if session.showcase then
+                driveShowcase(session)
+            end
             Wait(0)
         end
     end)
@@ -191,6 +291,8 @@ local function teardown()
         return
     end
     local ped = PlayerPedId()
+    editor.showcase = nil
+    ClearPedTasks(ped)
     RenderScriptCams(false, true, 400, true, true)
     if editor.cam and DoesCamExist(editor.cam) then
         DestroyCam(editor.cam, false)
@@ -417,6 +519,7 @@ function handlers.setModel(data)
     hold(ped)
     editor.state = M.default(data.model, config)
     Appearance.apply(ped, editor.state)
+    editor.showcase = nil
     applyCamera(false)
     return ok(stateView())
 end
@@ -425,9 +528,17 @@ function handlers.camera(data)
     if type(data.preset) ~= 'string' or not config.Camera[data.preset] then
         return fail('invalid_camera')
     end
-    if data.preset ~= editor.preset then
+    local presetChanged = data.preset ~= editor.preset
+    if presetChanged then
         editor.preset = data.preset
         editor.zoom = 0.0
+    end
+    local key = type(data.showcase) == 'string' and data.showcase or nil
+    if key and config.Showcase and config.Showcase[key] then
+        startShowcase(key)
+    elseif editor.showcase then
+        stopShowcase()
+    elseif presetChanged then
         applyCamera(true)
     end
     return ok({ camera = editor.preset })
@@ -439,7 +550,9 @@ function handlers.zoom(data)
         return fail('invalid_value')
     end
     editor.zoom = v
-    applyCamera(false)
+    if not editor.showcase then
+        applyCamera(false)
+    end
     return ok()
 end
 
@@ -457,9 +570,56 @@ function handlers.resetCamera()
     editor.zoom = 0.0
     editor.preset = 'full'
     SetEntityHeading(PlayerPedId(), editor.heading)
+    if editor.showcase then
+        editor.showcase = nil
+        ClearPedTasks(PlayerPedId())
+    end
     applyCamera(true)
     return ok()
 end
+
+local THUMB_KEY = '^[mf]_[cp]%d%d?_%d%d?%d?%d?$'
+local THUMB_TIMEOUT_MS = 10000
+local thumbRequests = {}
+local thumbNext = 0
+
+function handlers.thumbs(data)
+    if type(data.keys) ~= 'table' or #data.keys == 0 or #data.keys > 24 then
+        return fail('invalid_arguments')
+    end
+    local keys = {}
+    for i, key in ipairs(data.keys) do
+        if type(key) ~= 'string' or not key:match(THUMB_KEY) then
+            return fail('invalid_arguments')
+        end
+        keys[i] = key
+    end
+    thumbNext = thumbNext + 1
+    local id = thumbNext
+    local p = promise.new()
+    thumbRequests[id] = p
+    TriggerServerEvent('mp_appearance:thumbsRequest', id, keys)
+    SetTimeout(THUMB_TIMEOUT_MS, function()
+        if thumbRequests[id] then
+            thumbRequests[id] = nil
+            p:resolve(nil)
+        end
+    end)
+    local result = Citizen.Await(p)
+    if result == nil then
+        return fail('unavailable')
+    end
+    return ok(result)
+end
+
+RegisterNetEvent('mp_appearance:thumbs', function(id, result)
+    local p = thumbRequests[id]
+    if not p then
+        return
+    end
+    thumbRequests[id] = nil
+    p:resolve(type(result) == 'table' and result or {})
+end)
 
 function handlers.save()
     local valid, normalized = M.validate(editor.state, config)
@@ -489,7 +649,7 @@ handlers.cancel = cancel
 handlers.escape = cancel
 
 local function open(opts)
-    if editor then
+    if editor or Appearance.capturing then
         return
     end
     local ped = PlayerPedId()
@@ -532,7 +692,7 @@ RegisterNetEvent('mp_appearance:open', function(opts)
 end)
 
 exports('IsEditorOpen', function()
-    return editor ~= nil
+    return editor ~= nil or Appearance.capturing == true
 end)
 
 AddEventHandler('onResourceStop', function(resource)

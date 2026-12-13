@@ -33,6 +33,7 @@ client_scripts({
     '@mp_lib/client/core.lua',
     'client/apply.lua',
     'client/editor.lua',
+    'client/capture.lua',
 })
 
 ui_page('web/dist/index.html')

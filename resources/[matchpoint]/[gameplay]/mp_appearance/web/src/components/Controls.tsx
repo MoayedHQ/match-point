@@ -1,3 +1,4 @@
+import { t } from '../core/i18n';
 import { useEffect, useRef, useState } from 'react';
 import styles from './controls.module.css';
 
@@ -49,7 +50,7 @@ export function Slider({
   return (
     <label className={styles.slider}>
       <div className={styles.head}>
-        <span className={styles.label}>{label}</span>
+        <span className={styles.label}>{t(label)}</span>
         <span className={styles.hint}>{format ? format(local) : local.toFixed(2)}</span>
       </div>
       <input
@@ -80,7 +81,7 @@ export function Spinner({ label }: { label?: string }) {
   return (
     <div className={styles.spinnerWrap} role="status">
       <span className={styles.spinner} />
-      {label && <span>{label}</span>}
+      {label && <span>{t(label)}</span>}
     </div>
   );
 }

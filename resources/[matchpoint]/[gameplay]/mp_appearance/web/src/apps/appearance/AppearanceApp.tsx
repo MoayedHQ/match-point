@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Slider, Spinner } from '../../components/Controls';
 import { Icon } from '../../components/Icon';
 import { call, type Result } from '../../core/nui';
 import { playSound } from '../../core/audio';
+import { t, useLang } from '../../core/i18n';
 import {
   CAMERAS,
   CATEGORIES,
@@ -60,7 +61,7 @@ function Swatches({
   if (!colors?.length) return null;
   return (
     <div className={styles.block}>
-      <span className={styles.blockLabel}>{label}</span>
+      <span className={styles.blockLabel}>{t(label)}</span>
       <div className={styles.swatches}>
         {colors.map((color, index) => (
           <button
@@ -68,7 +69,7 @@ function Swatches({
             type="button"
             className={`${styles.swatch} ${value === index ? styles.swatchOn : ''}`}
             style={{ background: color }}
-            aria-label={`${label} ${index + 1}`}
+            aria-label={`${t(label)} ${index + 1}`}
             aria-pressed={value === index}
             onClick={() => {
               if (index !== value) {
@@ -111,8 +112,235 @@ function NumberBox({ track, base, className }: { track: Track; base: number; cla
   );
 }
 
+const PAGE = 16;
+const thumbCache = new Map<string, string | null>();
+const thumbWaiting = new Set<string>();
+
+function useThumbs(keys: string[]) {
+  const [, redraw] = useState(0);
+  const joined = keys.join(',');
+  useEffect(() => {
+    const missing = keys.filter((k) => !thumbCache.has(k) && !thumbWaiting.has(k));
+    if (!missing.length) return;
+    missing.forEach((k) => thumbWaiting.add(k));
+    let alive = true;
+    run<Record<string, string>>('thumbs', { keys: missing }).then((result) => {
+      for (const k of missing) {
+        thumbWaiting.delete(k);
+        if (!result.ok) continue;
+        const data = result.data?.[k];
+        thumbCache.set(k, typeof data === 'string' ? `data:image/webp;base64,${data}` : null);
+      }
+      if (alive) redraw((n) => n + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [joined]);
+  return (key: string) => thumbCache.get(key);
+}
+
+const favoritesKey = (prefix: string) => `mp_appearance_fav_${prefix}`;
+
+function readFavorites(prefix: string): number[] {
+  try {
+    const value = JSON.parse(localStorage.getItem(favoritesKey(prefix)) ?? '[]');
+    return Array.isArray(value) ? value.filter((v) => Number.isInteger(v)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function RangeRow({ track, label }: { track: Track; label: string }) {
+  const empty = track.max <= track.min;
+  return (
+    <div className={styles.rangeRow}>
+      <b>{t(label)}</b>
+      <span>
+        {track.value < 0 ? t('None') : track.value} / {track.max}
+      </span>
+      <input
+        type="range"
+        className={styles.rangeInput}
+        min={track.min}
+        max={Math.max(track.max, track.min)}
+        value={track.value}
+        disabled={empty}
+        style={
+          { '--fill': `${empty ? 0 : ((track.value - track.min) / (track.max - track.min)) * 100}%` } as CSSProperties
+        }
+        onChange={(e) => track.pick(Number(e.target.value))}
+      />
+    </div>
+  );
+}
+
+function ThumbGrid({
+  prefix,
+  style,
+  color,
+  onReset,
+}: {
+  prefix: string;
+  style: Track;
+  color?: Track;
+  onReset?: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [favorites, setFavorites] = useState<number[]>(() => readFavorites(prefix));
+  const [page, setPage] = useState(0);
+
+  const ids = useMemo(() => {
+    const all: number[] = [];
+    const wanted = query.trim();
+    const favoriteSet = new Set(favorites);
+    for (let v = style.min; v <= style.max; v += 1) {
+      if (onlyFavorites && !favoriteSet.has(v)) continue;
+      if (wanted && !(v < 0 ? 'none' : String(v)).includes(wanted.toLowerCase())) continue;
+      all.push(v);
+    }
+    return all;
+  }, [style.min, style.max, query, onlyFavorites, favorites]);
+
+  const pages = Math.max(1, Math.ceil(ids.length / PAGE));
+  const current = Math.min(page, pages - 1);
+
+  useEffect(() => {
+    const index = ids.indexOf(style.value);
+    if (index >= 0) setPage(Math.floor(index / PAGE));
+  }, [style.value, prefix]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [query, onlyFavorites]);
+
+  const visible = ids.slice(current * PAGE, current * PAGE + PAGE);
+  const thumb = useThumbs(visible.filter((v) => v >= 0).map((v) => `${prefix}_${v}`));
+
+  const toggleFavorite = (id: number) => {
+    setFavorites((list) => {
+      const next = list.includes(id) ? list.filter((v) => v !== id) : [...list, id];
+      localStorage.setItem(favoritesKey(prefix), JSON.stringify(next));
+      return next;
+    });
+  };
+
+  const turn = (delta: number) => {
+    playSound('navigate');
+    setPage((((current + delta) % pages) + pages) % pages);
+  };
+
+  return (
+    <div className={styles.gallery}>
+      <div className={styles.ranges}>
+        <RangeRow track={style} label="Style" />
+        {color ? (
+          <RangeRow track={color} label="Color" />
+        ) : (
+          <RangeRow
+            track={{ key: 'color', label: 'Color', value: 0, min: 0, max: 0, pick: () => undefined }}
+            label="Color"
+          />
+        )}
+      </div>
+      <div className={styles.finder}>
+        <label className={styles.search}>
+          <Icon name="search" size={16} />
+          <input
+            value={query}
+            maxLength={5}
+            inputMode="numeric"
+            placeholder={t('Search by number')}
+            onChange={(e) => setQuery(e.target.value.replace(/[^0-9a-z]/gi, ''))}
+          />
+        </label>
+        <button
+          type="button"
+          aria-pressed={onlyFavorites}
+          className={`${styles.favFilter} ${onlyFavorites ? styles.favFilterOn : ''}`}
+          onClick={() => setOnlyFavorites((v) => !v)}
+          aria-label={t('Show favorites')}
+        >
+          <Icon name="star" size={18} />
+        </button>
+        {onReset && (
+          <button type="button" className={styles.favFilter} onClick={onReset} aria-label="Reset">
+            <Icon name="reset" size={17} />
+          </button>
+        )}
+      </div>
+      {visible.length ? (
+        <div className={styles.grid}>
+          {visible.map((id) => {
+            const on = id === style.value;
+            const src = id >= 0 ? thumb(`${prefix}_${id}`) : null;
+            const favorite = favorites.includes(id);
+            return (
+              <div key={id} className={`${styles.tile} ${on ? styles.tileOn : ''}`}>
+                <button
+                  type="button"
+                  className={styles.tilePick}
+                  aria-pressed={on}
+                  onClick={() => {
+                    if (on) return;
+                    playSound('navigate');
+                    style.pick(id);
+                  }}
+                >
+                  {src ? (
+                    <img src={src} alt="" draggable={false} />
+                  ) : (
+                    <i className={styles.tileEmpty}>
+                      {id < 0 ? (
+                        <Icon name="x" size={26} />
+                      ) : src === undefined ? null : (
+                        <Icon name="shirt" size={30} />
+                      )}
+                    </i>
+                  )}
+                  {on && (
+                    <em className={styles.tileCheck}>
+                      <Icon name="check" size={14} />
+                    </em>
+                  )}
+                  <b className={styles.tileNumber}>{id < 0 ? t('None') : String(id).padStart(3, '0')}</b>
+                </button>
+                {id >= 0 && (
+                  <button
+                    type="button"
+                    className={`${styles.tileStar} ${favorite ? styles.tileStarOn : ''}`}
+                    aria-label={t(favorite ? 'Remove favorite' : 'Add favorite')}
+                    onClick={() => toggleFavorite(id)}
+                  >
+                    <Icon name="star" size={13} />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className={styles.galleryEmpty}>{t(onlyFavorites ? 'No favorites yet' : 'Nothing matches that number')}</p>
+      )}
+      <div className={styles.pager}>
+        <button type="button" disabled={pages < 2} onClick={() => turn(-1)} aria-label="Previous page">
+          <Icon name="chevronLeft" size={18} />
+        </button>
+        <span>
+          <b>{current + 1}</b> / {pages}
+        </span>
+        <button type="button" disabled={pages < 2} onClick={() => turn(1)} aria-label="Next page">
+          <Icon name="chevronRight" size={18} />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function Stepper({ track, onStep }: { track: Track; onStep: (delta: number) => void }) {
-  const name = track.value < 0 ? 'None' : track.names?.[track.value];
+  const raw = track.value < 0 ? 'None' : track.names?.[track.value];
+  const name = raw === undefined ? undefined : t(raw);
   const base = track.names ? 1 : 0;
   const single = track.max - track.min < 1;
   return (
@@ -135,14 +363,15 @@ function Stepper({ track, onStep }: { track: Track; onStep: (delta: number) => v
         </button>
       </div>
       <p className={styles.caption}>
-        <b>{track.label}</b>
+        <b>{t(track.label)}</b>
         {name ? (
           <>
-            Number <NumberBox track={track} base={base} className={styles.numberSmall} /> of {track.max + base}
+            {t('Number')} <NumberBox track={track} base={base} className={styles.numberSmall} /> {t('of')}{' '}
+            {track.max + base}
           </>
         ) : (
           <>
-            Type a number, {track.min < 0 ? 0 : track.min} to {track.max}
+            {t('Type a number,')} {track.min < 0 ? 0 : track.min} {t('to')} {track.max}
           </>
         )}
       </p>
@@ -153,23 +382,24 @@ function Stepper({ track, onStep }: { track: Track; onStep: (delta: number) => v
 function summary(category: Category, appearance: Appearance) {
   const control = category.sections[0].control;
   if (category.sections.length > 1) return '';
-  if (control.type === 'body') return isFemale(appearance.model) ? 'Female' : 'Male';
+  if (control.type === 'body') return t(isFemale(appearance.model) ? 'Female' : 'Male');
   if (control.type === 'piece') {
     const piece = appearance[control.kind][control.id];
     if (!piece) return '';
-    return piece.d < 0 ? 'None' : `${piece.d}`;
+    return piece.d < 0 ? t('None') : `${piece.d}`;
   }
   if (control.type === 'hair') return `${appearance.hair.style}`;
   if (control.type === 'overlay') {
     const overlay = appearance.overlays[control.id];
-    return !overlay || overlay.style < 0 ? 'None' : `${overlay.style}`;
+    return !overlay || overlay.style < 0 ? t('None') : `${overlay.style}`;
   }
-  if (control.type === 'eyes') return EYE_NAMES[appearance.eyeColor] ?? `${appearance.eyeColor}`;
+  if (control.type === 'eyes') return t(EYE_NAMES[appearance.eyeColor] ?? `${appearance.eyeColor}`);
   return '';
 }
 
 export function AppearanceApp({ payload }: { payload: unknown }) {
   const firstTime = (payload as { firstTime?: boolean })?.firstTime === true;
+  useLang();
   const [state, setState] = useState<EditorState | null>(null);
   const [categoryKey, setCategoryKey] = useState(CATEGORIES[0].key);
   const [sectionKey, setSectionKey] = useState(CATEGORIES[0].sections[0].key);
@@ -198,7 +428,7 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
 
   const fail = (code?: string) => {
     playSound('error');
-    setError(ERRORS[code ?? ''] ?? 'Something went wrong, try again');
+    setError(t(ERRORS[code ?? ''] ?? 'Something went wrong, try again'));
   };
 
   useEffect(() => {
@@ -231,9 +461,9 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
     apply(await run('set', { group: groupName, field, value, id }));
   };
 
-  const goCamera = (preset: string) => {
+  const goCamera = (preset: string, showcase?: string) => {
     setCamera(preset);
-    run('camera', { preset });
+    run('camera', { preset, showcase: showcase ?? null });
   };
 
   useEffect(() => {
@@ -254,7 +484,7 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
     setCategoryKey(next.key);
     setSectionKey(next.sections[0].key);
     setTrackKey('');
-    goCamera(next.camera);
+    goCamera(next.camera, next.showcase);
   };
 
   const moveCategory = (delta: number) => {
@@ -448,6 +678,14 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
 
   const tracks = tracksFor(section.control);
   const track = tracks.find((t) => t.key === trackKey) ?? tracks[0];
+  const galleryPrefix = (() => {
+    if (!state) return null;
+    const code = isFemale(state.appearance.model) ? 'f' : 'm';
+    const control = section.control;
+    if (control.type === 'piece') return `${code}_${control.kind === 'props' ? 'p' : 'c'}${control.id}`;
+    if (control.type === 'hair') return `${code}_c2`;
+    return null;
+  })();
 
   const stepTrack = (delta: number) => {
     if (!track) return;
@@ -555,7 +793,7 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
             value={appearance.headBlend[mix]}
             min={0}
             max={1}
-            format={(v) => (v < 0.5 ? `Mother ${percent(1 - v)}` : `Father ${percent(v)}`)}
+            format={(v) => (v < 0.5 ? `${t('Mother')} ${percent(1 - v)}` : `${t('Father')} ${percent(v)}`)}
             onChange={(v) => set('headBlend', mix, v)}
           />
         );
@@ -619,8 +857,8 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
       <div className={styles.root} style={rootStyle}>
         <header className={styles.head}>
           <div className={styles.brand}>
-            <b>Character</b>
-            <span>{firstTime ? 'Create your look' : 'Edit your look'}</span>
+            <b>{t('Character')}</b>
+            <span>{t(firstTime ? 'Create your look' : 'Edit your look')}</span>
           </div>
           <div className={styles.views}>
             {CAMERAS.map((preset) => (
@@ -634,26 +872,26 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
                   goCamera(preset.id);
                 }}
               >
-                {preset.label}
+                {t(preset.label)}
               </button>
             ))}
             <button
               type="button"
-              title="Turn left"
-              aria-label="Turn left"
+              title={t('Turn left')}
+              aria-label={t('Turn left')}
               onClick={() => run('rotate', { delta: -25 })}
             >
               <Icon name="rotateLeft" size={18} />
             </button>
             <button
               type="button"
-              title="Turn right"
-              aria-label="Turn right"
+              title={t('Turn right')}
+              aria-label={t('Turn right')}
               onClick={() => run('rotate', { delta: 25 })}
             >
               <Icon name="rotateRight" size={18} />
             </button>
-            <button type="button" title="Reset view" aria-label="Reset view" onClick={resetView}>
+            <button type="button" title={t('Reset view')} aria-label={t('Reset view')} onClick={resetView}>
               <Icon name="reset" size={18} />
             </button>
           </div>
@@ -665,39 +903,32 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
         </header>
 
         <nav className={styles.rail} aria-label="Sections">
-          {GROUPS.map((g, index) => {
-            const on = g === group;
-            return (
-              <div key={g.key} className={styles.group}>
-                <button
-                  type="button"
-                  aria-expanded={on}
-                  className={`${styles.tab} ${on ? styles.tabOn : ''}`}
-                  onClick={() => selectCategory(g.items[0])}
-                >
-                  <i>{pad(index + 1)}</i>
-                  <b>{g.label}</b>
-                </button>
-                {on && (
-                  <ul className={styles.parts}>
-                    {g.items.map((item) => (
-                      <li key={item.key}>
-                        <button
-                          type="button"
-                          aria-pressed={item === category}
-                          className={`${styles.part} ${item === category ? styles.partOn : ''}`}
-                          onClick={() => selectCategory(item)}
-                        >
-                          <span>{item.label}</span>
-                          {state && <em>{summary(item, state.appearance)}</em>}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
+          {GROUPS.map((g) => (
+            <div key={g.key} className={styles.group}>
+              <button
+                type="button"
+                className={`${styles.tab} ${g === group ? styles.tabOn : ''}`}
+                onClick={() => selectCategory(g.items[0])}
+              >
+                <b>{t(g.label)}</b>
+              </button>
+              <ul className={styles.parts}>
+                {g.items.map((item) => (
+                  <li key={item.key}>
+                    <button
+                      type="button"
+                      aria-pressed={item === category}
+                      className={`${styles.part} ${item === category ? styles.partOn : ''}`}
+                      onClick={() => selectCategory(item)}
+                    >
+                      <span>{t(item.label)}</span>
+                      {state && <em>{summary(item, state.appearance)}</em>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </nav>
 
         {!state ? (
@@ -707,63 +938,85 @@ export function AppearanceApp({ payload }: { payload: unknown }) {
         ) : (
           <>
             <section className={styles.info} key={category.key}>
-              <span className={styles.kicker}>{group.label}</span>
-              <h1>{category.label}</h1>
-              {(category.sections.length > 1 || tracks.length > 1 || target) && (
-                <div className={styles.pills}>
-                  {category.sections.length > 1 &&
-                    category.sections.map((s) => (
-                      <button
-                        key={s.key}
-                        type="button"
-                        aria-pressed={s === section}
-                        className={`${styles.pill} ${s === section ? styles.pillOn : ''}`}
-                        onClick={() => {
-                          playSound('navigate');
-                          setSectionKey(s.key);
-                          setTrackKey('');
-                        }}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
-                  {tracks.length > 1 &&
-                    tracks.map((t) => (
-                      <button
-                        key={t.key}
-                        type="button"
-                        aria-pressed={t === track}
-                        className={`${styles.pill} ${styles.pillAlt} ${t === track ? styles.pillOn : ''}`}
-                        onClick={() => {
-                          playSound('navigate');
-                          setTrackKey(t.key);
-                        }}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  {target && (
-                    <button type="button" className={styles.reset} onClick={() => reset(target.group, target.id)}>
-                      <Icon name="reset" size={14} /> Reset
-                    </button>
-                  )}
+              <header className={styles.infoHead}>
+                <div>
+                  <span className={styles.kicker}>{t(group.label)}</span>
+                  <h1>{t(category.label)}</h1>
                 </div>
-              )}
-              {track && <Stepper key={`${section.key}:${track.key}`} track={track} onStep={stepTrack} />}
-              <div className={styles.extras} key={section.key}>
-                {renderExtras(section.control)}
+                <span className={styles.count}>
+                  <b>{pad(group.items.indexOf(category) + 1)}</b> / {pad(group.items.length)}
+                </span>
+              </header>
+              <div className={styles.infoBody}>
+                {(category.sections.length > 1 || (!galleryPrefix && (tracks.length > 1 || target))) && (
+                  <div className={styles.pills}>
+                    {category.sections.length > 1 &&
+                      category.sections.map((s) => (
+                        <button
+                          key={s.key}
+                          type="button"
+                          aria-pressed={s === section}
+                          className={`${styles.pill} ${s === section ? styles.pillOn : ''}`}
+                          onClick={() => {
+                            playSound('navigate');
+                            setSectionKey(s.key);
+                            setTrackKey('');
+                          }}
+                        >
+                          {t(s.label)}
+                        </button>
+                      ))}
+                    {tracks.length > 1 &&
+                      !galleryPrefix &&
+                      tracks.map((tr) => (
+                        <button
+                          key={tr.key}
+                          type="button"
+                          aria-pressed={tr === track}
+                          className={`${styles.pill} ${styles.pillAlt} ${tr === track ? styles.pillOn : ''}`}
+                          onClick={() => {
+                            playSound('navigate');
+                            setTrackKey(tr.key);
+                          }}
+                        >
+                          {t(tr.label)}
+                        </button>
+                      ))}
+                    {target && !galleryPrefix && (
+                      <button type="button" className={styles.reset} onClick={() => reset(target.group, target.id)}>
+                        <Icon name="reset" size={14} /> {t('Reset')}
+                      </button>
+                    )}
+                  </div>
+                )}
+                {galleryPrefix && tracks[0] ? (
+                  <ThumbGrid
+                    key={galleryPrefix}
+                    prefix={galleryPrefix}
+                    style={tracks[0]}
+                    color={tracks[1]}
+                    onReset={target ? () => reset(target.group, target.id) : undefined}
+                  />
+                ) : (
+                  track && <Stepper key={`${section.key}:${track.key}`} track={track} onStep={stepTrack} />
+                )}
+                <div className={styles.extras} key={section.key}>
+                  {renderExtras(section.control)}
+                </div>
               </div>
-              <button type="button" className={styles.action} disabled={saving} onClick={save}>
-                <b>{saving ? 'Saving' : firstTime ? 'Finish' : 'Save'}</b>
-              </button>
+              <footer className={styles.infoFoot}>
+                <button type="button" className={styles.action} disabled={saving} onClick={save}>
+                  <b>{t(saving ? 'Saving' : firstTime ? 'Finish' : 'Save')}</b>
+                </button>
+              </footer>
             </section>
           </>
         )}
 
         <p className={styles.keys}>
-          <kbd>Drag</kbd> Turn <kbd>Scroll</kbd> Zoom <kbd>←</kbd>
-          <kbd>→</kbd> Change <kbd>↑</kbd>
-          <kbd>↓</kbd> Part
+          <kbd>{t('Drag')}</kbd> {t('Turn')} <kbd>{t('Scroll')}</kbd> {t('Zoom')} <kbd>←</kbd>
+          <kbd>→</kbd> {t('Change')} <kbd>↑</kbd>
+          <kbd>↓</kbd> {t('Part')}
         </p>
         {error && (
           <p className={styles.error} role="alert">
