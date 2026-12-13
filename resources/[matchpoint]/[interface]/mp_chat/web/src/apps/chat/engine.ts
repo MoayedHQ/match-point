@@ -38,17 +38,19 @@ const X0 = 20;
 const TOP = 0.15;
 const W = 470;
 const PAD = 16;
-const HEAD_H = 42;
-const ENTRY_H = 52;
+const HEAD_H = 44;
+const ENTRY_H = 48;
 const LINE_H = 21;
 const BP = 10;
 const AV = 34;
 const ROW_GAP = 6;
 const TEXT_X = BP + AV + 11;
-const TEXT_W = W - TEXT_X - BP - 4;
-const HINT_H = 26;
-const CARD_W = 292;
-const CARD_GAP = 12;
+const INSET = 6;
+const ROW_W = W - INSET * 2;
+const STRIPES = 46;
+const TEXT_W = ROW_W - TEXT_X - BP - 4 - STRIPES;
+const HINT_H = 30;
+const CARD_W = W - 16;
 const CARD_PAD = 18;
 const CARD_HEAD = 50;
 const ITEM_H = 36;
@@ -268,6 +270,7 @@ export class ChatEngine {
       Promise.all(FONTS_TO_LOAD.map((f) => fonts.load(f).catch(() => []))).then(() => this.refreshFonts());
       this.listen(fonts, 'loadingdone', () => this.refreshFonts());
     }
+    this.listen(window, 'mp:lang', () => this.refreshFonts());
     this.invalidate();
   }
 
@@ -757,7 +760,7 @@ export class ChatEngine {
   }
 
   private listHeight() {
-    return Math.round(clamp(this.vh * 0.3, 210, 330));
+    return Math.round(clamp(this.vh * 0.32, 250, 340));
   }
 
   private layout(i: number): Layout {
@@ -773,7 +776,7 @@ export class ChatEngine {
     head += measure(ctx, F.small, '00:00') + 34;
     let body = 0;
     for (const line of lines) body = Math.max(body, measure(ctx, F.body, line));
-    const w = Math.round(Math.min(W, TEXT_X + Math.max(head, body) + BP + 4));
+    const w = Math.round(Math.min(ROW_W, TEXT_X + Math.max(head, body) + BP + 4 + STRIPES));
     const h = Math.max(BP * 2 + AV, BP + 20 + 2 + lines.length * LINE_H + BP - 2);
     const layout: Layout = { key, header: true, lines, rtl: isRtl(m.text), w, height: h + ROW_GAP };
     this.layouts.set(m.id, layout);
@@ -826,6 +829,10 @@ export class ChatEngine {
     ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
     ctx.globalAlpha = 1;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.95)';
+    ctx.shadowBlur = 5;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 1;
     this.zones = [];
 
     let wake = Infinity;
@@ -868,9 +875,11 @@ export class ChatEngine {
       ctx.globalAlpha = t;
       ctx.translate(0, (1 - t) * -6);
       need(this.drawEntry(entry, now));
-      this.drawSuggest(x, entry.y + ENTRY_H + HINT_H + 8);
+      ctx.shadowColor = 'transparent';
+      this.drawSuggest(x, entry.y + 4);
       ctx.restore();
-      need(this.drawCard(x + W + CARD_GAP, list.y + listH, y, now));
+      ctx.shadowColor = 'transparent';
+      need(this.drawCard(x + 8, list.y + listH - 8, list.y + 6, now, list));
     } else {
       this.syncField(this.input, null, 'fieldBox');
       this.syncField(this.reason, null, 'reasonBox');
@@ -887,25 +896,34 @@ export class ChatEngine {
 
   private drawPanel(x: number, y: number, listH: number) {
     const ctx = this.ctx;
-    const h = HEAD_H + listH + ENTRY_H;
-    round(ctx, x, y, W, HEAD_H - 6, 12);
-    ctx.fillStyle = C.well;
+    const h = HEAD_H + listH + ENTRY_H + HINT_H;
+    const red = ctx.createLinearGradient(x, y + 8, x + 40, y + HEAD_H - 8);
+    red.addColorStop(0, C.accent);
+    red.addColorStop(1, C.accentDeep);
+    ctx.fillStyle = red;
+    ctx.beginPath();
+    ctx.moveTo(x, y + 8);
+    ctx.lineTo(x + 42, y + 8);
+    ctx.lineTo(x + 32, y + HEAD_H - 8);
+    ctx.lineTo(x, y + HEAD_H - 8);
+    ctx.closePath();
     ctx.fill();
+
+    ctx.save();
+    ctx.shadowColor = 'transparent';
+    round(ctx, x, y + HEAD_H + listH + 4, W, ENTRY_H - 8, 8);
+    ctx.fillStyle = C.entry;
+    ctx.fill();
+    ctx.restore();
     this.zone({ id: 'panel', x, y, w: W, h });
   }
 
   private drawHead(x: number, y: number, now: number) {
     const ctx = this.ctx;
-    const cy = y + (HEAD_H - 6) / 2 + 1;
-    ctx.fillStyle = C.accent;
-    round(ctx, x + PAD, cy - 8, 4, 16, 2);
-    ctx.fill();
-    let cx = x + PAD + 14;
-    cx += drawText(ctx, 'CHAT', cx, cy + 1, { font: F.title, color: C.bone, spacing: 1.5 }) + 14;
-    ctx.fillStyle = C.accent;
-    ctx.fillRect(cx, cy - 2, 5, 5);
-    cx += 12;
-    cx += drawText(ctx, 'GLOBAL', cx, cy + 1, { font: F.label, color: C.muted, spacing: 2 }) + 18;
+    const cy = y + HEAD_H / 2;
+    icon(ctx, 'chat', x + 8, cy - 8, 16, C.bone, 2);
+    let cx = x + 52;
+    cx += drawText(ctx, 'CHAT', cx, cy + 1, { font: F.title, color: C.bone, spacing: 1.5 }) + 18;
 
     const blocksOn = this.overlay?.kind === 'blocks';
     const hovered = this.hover === 'blocks';
@@ -921,9 +939,9 @@ export class ChatEngine {
     this.zone({
       id: 'blocks',
       x: bx - 6,
-      y: y + 4,
+      y: y + 6,
       w: bw + 12,
-      h: HEAD_H - 14,
+      h: HEAD_H - 12,
       cursor: 'pointer',
       keep: true,
       click: () => this.setOverlay(blocksOn ? null : { kind: 'blocks' }),
@@ -958,7 +976,7 @@ export class ChatEngine {
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(list.x, list.y, list.w + 4, list.h);
+    ctx.rect(list.x, list.y + (open ? 0 : -4), list.w, list.h + (open ? 0 : 4));
     ctx.clip();
     let bottom = list.y + list.h - 8 + this.scroll;
     for (let i = this.messages.length - 1; i >= 0; i -= 1) {
@@ -988,7 +1006,7 @@ export class ChatEngine {
       if (enter < 1) wake = 0;
       const edge = clamp((bottom - list.y - 4) / 40);
       ctx.globalAlpha = alpha * easeOut(enter) * edge;
-      this.drawRow(m, lay, list.x - (1 - easeOut(enter)) * 12, top, open, target === m.id);
+      this.drawRow(m, lay, list.x + INSET - (1 - easeOut(enter)) * 12, top, open, target === m.id);
       bottom = top;
     }
     ctx.restore();
@@ -998,10 +1016,10 @@ export class ChatEngine {
         const thumb = Math.max(28, list.h * (list.h / (total + 14)));
         const ty = list.y + (list.h - thumb) * (1 - this.scroll / this.maxScroll);
         ctx.fillStyle = C.line;
-        round(ctx, list.x + W + 6, list.y + 4, 3, list.h - 8, 1.5);
+        round(ctx, list.x + W - 5, list.y + 4, 3, list.h - 8, 1.5);
         ctx.fill();
         ctx.fillStyle = C.faint;
-        round(ctx, list.x + W + 6, clamp(ty, list.y + 4, list.y + list.h - 4 - thumb), 3, thumb, 1.5);
+        round(ctx, list.x + W - 5, clamp(ty, list.y + 4, list.y + list.h - 4 - thumb), 3, thumb, 1.5);
         ctx.fill();
       }
       if (this.messages.length === 0) {
@@ -1047,9 +1065,37 @@ export class ChatEngine {
     const hovered = open && (this.hover === `row:${m.id}` || this.hover === `more:${m.id}`);
     const roleColor = safeColor(m.roleColor, C.muted);
 
-    round(ctx, x, y, w, h, 12);
+    round(ctx, x, y, w, h, 8);
+    ctx.save();
+    ctx.shadowColor = 'transparent';
     ctx.fillStyle = hovered ? C.bubbleHover : C.bubble;
     ctx.fill();
+    ctx.clip();
+    const hue = /^#[0-9a-f]{6}$/i.test(String(m.roleColor ?? '').trim()) && !m.system ? roleColor : C.accent;
+    const wash = ctx.createLinearGradient(x, y, x + w, y);
+    wash.addColorStop(0, tint(hue, 0.2));
+    wash.addColorStop(0.7, tint(hue, 0.04));
+    wash.addColorStop(1, tint(hue, 0.1));
+    ctx.fillStyle = wash;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = tint(hue, 0.9);
+    ctx.fillRect(x, y, 3, h);
+    const lean = 20;
+    for (const [right, width, alpha] of [
+      [30, 12, 0.5],
+      [12, 6, 0.34],
+    ]) {
+      const sx = x + w - right;
+      ctx.fillStyle = tint(hue, alpha);
+      ctx.beginPath();
+      ctx.moveTo(sx, y);
+      ctx.lineTo(sx + width, y);
+      ctx.lineTo(sx + width - lean, y + h);
+      ctx.lineTo(sx - lean, y + h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
     if (active || m.system) {
       ctx.fillStyle = C.accentSoft;
       ctx.fill();
@@ -1079,7 +1125,12 @@ export class ChatEngine {
     for (const line of lay.lines) {
       const ly = cy + LINE_H / 2;
       if (lay.rtl)
-        drawText(ctx, line, x + w - BP - 4, ly, { font: F.body, color: textColor, align: 'right', rtl: true });
+        drawText(ctx, line, x + w - BP - 4 - STRIPES, ly, {
+          font: F.body,
+          color: textColor,
+          align: 'right',
+          rtl: true,
+        });
       else drawText(ctx, line, x + TEXT_X, ly, { font: F.body, color: textColor });
       cy += LINE_H;
     }
@@ -1222,16 +1273,11 @@ export class ChatEngine {
     const ctx = this.ctx;
     const value = this.input.value;
     const command = value.startsWith('/');
-    const ey = entry.y + 8;
+    const ey = entry.y + 4;
     const eh = entry.h - 8;
-    ctx.save();
-    round(ctx, entry.x, ey, entry.w, eh, 12);
-    ctx.fillStyle = C.well;
-    ctx.fill();
-    ctx.clip();
     ctx.fillStyle = C.accent;
-    ctx.fillRect(entry.x, ey, 3, eh);
-    ctx.restore();
+    round(ctx, entry.x, ey + 8, 3, eh - 16, 1.5);
+    ctx.fill();
 
     const cy = ey + eh / 2;
     ctx.fillStyle = command ? C.accent : C.chip;
@@ -1264,8 +1310,8 @@ export class ChatEngine {
       click: (px) => this.placeCaret(this.input, area, F.input, this.inputScroll, px),
     });
 
-    let hx = entry.x + 4;
-    const hy = entry.y + entry.h + HINT_H / 2 + 2;
+    let hx = entry.x + PAD;
+    const hy = entry.y + entry.h + HINT_H / 2;
     for (const [key, label] of [
       ['Enter', 'send'],
       ['Esc', 'close'],
@@ -1273,7 +1319,7 @@ export class ChatEngine {
     ]) {
       const kw = measure(ctx, F.small, key) + 12;
       round(ctx, hx, hy - 9, kw, 18, 5);
-      ctx.fillStyle = C.well;
+      ctx.fillStyle = C.chip;
       ctx.fill();
       drawText(ctx, key, hx + kw / 2, hy + 1, { font: F.small, color: C.soft, align: 'center' });
       hx += kw + 6;
@@ -1282,13 +1328,16 @@ export class ChatEngine {
     return wake;
   }
 
-  private drawSuggest(x: number, y: number) {
+  private drawSuggest(x: number, bottom: number) {
     const ctx = this.ctx;
     const { list, hasArgs } = this.matches();
     if (list.length === 0) return;
     const h = list.length * SUGGEST_H + 12;
+    const y = bottom - h;
     ctx.fillStyle = C.card;
     ctx.fillRect(x, y, W, h);
+    ctx.fillStyle = C.border;
+    ctx.fillRect(x, y, W, 1);
     this.zone({ id: 'suggest', x, y, w: W, h });
     list.forEach((c, i) => {
       const ry = y + 6 + i * SUGGEST_H;
@@ -1326,7 +1375,7 @@ export class ChatEngine {
     return CARD_HEAD + quote * 19 + 16 + chips + 38 + (this.form.error ? 22 : 8) + 36 + CARD_PAD;
   }
 
-  private drawCard(x: number, bottom: number, minY: number, now: number) {
+  private drawCard(x: number, bottom: number, minY: number, now: number, list: Rect) {
     const o = this.overlay;
     if (!o) {
       this.syncField(this.reason, null, 'reasonBox');
@@ -1340,12 +1389,17 @@ export class ChatEngine {
 
     ctx.save();
     ctx.globalAlpha = t;
-    ctx.translate((1 - t) * -10, 0);
-    cut(ctx, x, y, CARD_W, h, 14);
+    ctx.fillStyle = C.dim;
+    ctx.fillRect(list.x, list.y, list.w, list.h);
+    ctx.translate(0, (1 - t) * 8);
+    cut(ctx, x, y, CARD_W, h, 8);
     ctx.fillStyle = C.card;
     ctx.fill();
+    ctx.strokeStyle = C.border;
+    ctx.lineWidth = 1;
+    ctx.stroke();
     ctx.fillStyle = C.accent;
-    ctx.fillRect(x, y, 46, 2);
+    ctx.fillRect(x + CARD_PAD, y, 46, 2);
     this.zone({ id: 'card', x, y, w: CARD_W, h, keep: true });
 
     const head = (title: string, sub: string) => {

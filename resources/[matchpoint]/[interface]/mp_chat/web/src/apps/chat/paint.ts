@@ -1,35 +1,44 @@
+import { translate } from '../../core/i18n';
 export type Ctx = CanvasRenderingContext2D;
 
 export const C = {
-  bone: '#ececec',
-  soft: 'rgba(236, 236, 236, 0.86)',
-  muted: 'rgba(236, 236, 236, 0.62)',
-  faint: 'rgba(236, 236, 236, 0.36)',
-  line: 'rgba(236, 236, 236, 0.08)',
-  hover: 'rgba(236, 236, 236, 0.05)',
-  selection: 'rgba(242, 212, 12, 0.3)',
-  accent: '#f2d40c',
-  accentHover: '#f7e04a',
-  accentSoft: 'rgba(242, 212, 12, 0.1)',
-  danger: '#d9614a',
-  dangerHover: '#e57a64',
-  panel: 'rgba(16, 16, 16, 0.86)',
-  card: 'rgba(16, 16, 16, 0.96)',
-  bubble: 'rgba(16, 16, 16, 0.78)',
-  bubbleHover: 'rgba(28, 28, 28, 0.9)',
-  well: 'rgba(16, 16, 16, 0.9)',
-  chip: 'rgba(236, 236, 236, 0.06)',
-  chipHover: 'rgba(236, 236, 236, 0.11)',
-  ink: '#101010',
-  tile: '#1a1a1a',
-  shadow: 'rgba(0, 0, 0, 0.9)',
+  bone: '#f5f5f5',
+  soft: '#d6d3d7',
+  muted: '#b3b0b4',
+  faint: '#777378',
+  line: 'rgba(245, 245, 245, 0.07)',
+  border: '#302c30',
+  hover: 'rgba(13, 12, 14, 0.35)',
+  selection: 'rgba(230, 25, 46, 0.38)',
+  accent: '#e6192e',
+  accentHover: '#ff3548',
+  accentDeep: '#8c0d1b',
+  accentSoft: 'rgba(230, 25, 46, 0.14)',
+  stripe: 'rgba(140, 13, 27, 0.42)',
+  danger: '#ff3548',
+  dangerHover: '#ff5c6b',
+  panel: 'rgba(18, 17, 19, 0.95)',
+  head: '#181719',
+  card: '#1e1c1f',
+  entry: 'rgba(13, 12, 14, 0.42)',
+  bubble: 'rgba(13, 12, 14, 0.74)',
+  bubbleHover: 'rgba(30, 28, 31, 0.86)',
+  well: '#0d0c0e',
+  dim: 'rgba(13, 12, 14, 0.62)',
+  chip: 'rgba(245, 245, 245, 0.06)',
+  chipHover: 'rgba(245, 245, 245, 0.11)',
+  ink: '#f5f5f5',
+  tile: '#262326',
 };
 
 export const FONT = {
-  display: "'Anton', Impact, 'Segoe UI', Tahoma, sans-serif",
-  cond: "'Barlow Condensed', 'Segoe UI', Tahoma, sans-serif",
-  text: "'Barlow Semi Condensed', 'Segoe UI', Tahoma, sans-serif",
+  display: "'Anton', 'Cairo', Impact, 'Segoe UI', Tahoma, sans-serif",
+  cond: "'Barlow Condensed', 'Cairo', 'Segoe UI', Tahoma, sans-serif",
+  text: "'Barlow Semi Condensed', 'Cairo', 'Segoe UI', Tahoma, sans-serif",
 };
+
+const ARABIC = /[\u0600-\u06ff]/;
+const spaceFor = (value: string, px: number) => (px && ARABIC.test(value) ? 0 : px);
 
 export const font = (weight: number, size: number, family: string) => `${weight} ${size}px ${family}`;
 
@@ -56,7 +65,9 @@ const setSpacing = (ctx: Ctx, px: number) => {
 const widths = new Map<string, number>();
 export const clearMeasure = () => widths.clear();
 
-export function measure(ctx: Ctx, f: string, value: string, spacing = 0) {
+export function measure(ctx: Ctx, f: string, raw: string, rawSpacing = 0) {
+  const value = translate(raw);
+  const spacing = spaceFor(value, rawSpacing);
   const key = `${f}|${spacing}|${value}`;
   const hit = widths.get(key);
   if (hit !== undefined) return hit;
@@ -68,7 +79,8 @@ export function measure(ctx: Ctx, f: string, value: string, spacing = 0) {
   return width;
 }
 
-export function fit(ctx: Ctx, value: string, max: number, f: string, spacing = 0) {
+export function fit(ctx: Ctx, raw: string, max: number, f: string, spacing = 0) {
+  const value = translate(raw);
   if (measure(ctx, f, value, spacing) <= max) return value;
   const chars = Array.from(value);
   let lo = 0;
@@ -91,8 +103,9 @@ export interface TextStyle {
 }
 
 export function drawText(ctx: Ctx, value: string, x: number, y: number, style: TextStyle) {
-  const spacing = style.spacing ?? 0;
-  const shown = style.max !== undefined ? fit(ctx, value, style.max, style.font, spacing) : value;
+  const text = translate(value);
+  const spacing = spaceFor(text, style.spacing ?? 0);
+  const shown = style.max !== undefined ? fit(ctx, text, style.max, style.font, spacing) : text;
   const width = measure(ctx, style.font, shown, spacing);
   ctx.font = style.font;
   setSpacing(ctx, spacing);
@@ -104,7 +117,8 @@ export function drawText(ctx: Ctx, value: string, x: number, y: number, style: T
   return width;
 }
 
-export function wrap(ctx: Ctx, value: string, max: number, f: string) {
+export function wrap(ctx: Ctx, raw: string, max: number, f: string) {
+  const value = translate(raw);
   const lines: string[] = [];
   let line = '';
   for (const word of value.split(/(\s+)/)) {
@@ -168,6 +182,7 @@ const ICONS = {
   ban: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM5.6 5.6l12.8 12.8',
   copy: 'M8 8h12v12H8zM16 8V4H4v12h4',
   arrowDown: 'M12 4v16M6 14l6 6 6-6',
+  chat: 'M4 5h16v11H10l-6 4z',
   info: 'M12 11v6M12 7.5v.5M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z',
 };
 
