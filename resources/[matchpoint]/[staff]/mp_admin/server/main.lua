@@ -1392,43 +1392,6 @@ MP.callback.register('mp_admin:notes', {
         ) or {}
 end)
 
-local function zoneOf(src)
-    if started('mp_spawn') then
-        local ok, zone = pcall(function()
-            return exports.mp_spawn:GetZone(src)
-        end)
-        if ok and type(zone) == 'table' and type(zone.key) == 'string' then
-            return zone.key
-        end
-    end
-    return nil
-end
-
-MP.callback.register('mp_admin:map', { permission = 'admin.menu', rate = { 3, 1 } }, function()
-    local list = {}
-    for _, player in ipairs(base:GetLoadedPlayers()) do
-        local ped = GetPlayerPed(player.src)
-        if ped ~= 0 then
-            local at = GetEntityCoords(ped)
-            list[#list + 1] = {
-                src = player.src,
-                accountId = player.accountId,
-                name = player.name,
-                label = identity:GetLabel(player.src) or tostring(player.accountId),
-                x = math.floor(at.x * 10 + 0.5) / 10,
-                y = math.floor(at.y * 10 + 0.5) / 10,
-                z = math.floor(at.z * 10 + 0.5) / 10,
-                bucket = GetPlayerRoutingBucket(player.src),
-                health = GetEntityHealth(ped),
-                inMatch = Admin.inMatch(player.src),
-                zone = zoneOf(player.src),
-                frozen = frozen[player.src] == true,
-            }
-        end
-    end
-    return true, list
-end)
-
 local BULK_ACTIONS = { heal = true, revive = true, bring = true, freeze = true, unfreeze = true, kick = true }
 
 MP.callback.register('mp_admin:bulk', {

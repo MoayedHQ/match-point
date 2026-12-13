@@ -102,10 +102,6 @@ function handlers.audit(data)
     return { MP.callback.await('mp_admin:audit', data.filters) }
 end
 
-function handlers.map()
-    return { MP.callback.await('mp_admin:map') }
-end
-
 function handlers.notes(data)
     return { MP.callback.await('mp_admin:notes', data) }
 end

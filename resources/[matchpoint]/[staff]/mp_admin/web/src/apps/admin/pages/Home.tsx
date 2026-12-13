@@ -89,7 +89,7 @@ export function Home({
   prompt,
 }: {
   reportCount: number;
-  go: (view: 'online' | 'quick' | 'reports' | 'logs' | 'map') => void;
+  go: (view: 'online' | 'quick' | 'reports' | 'logs') => void;
   prompt: (value: Prompt) => void;
 }) {
   const ctx = useAdmin();
@@ -139,12 +139,6 @@ export function Home({
       icon: 'megaphone',
       permission: 'report.view',
       run: () => go('reports'),
-    },
-    {
-      title: 'Live Map',
-      text: 'See where every player is right now',
-      icon: 'map',
-      run: () => go('map'),
     },
     {
       title: 'Announcement',

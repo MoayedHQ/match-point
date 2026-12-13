@@ -14,7 +14,6 @@ import { PlayersPage } from './menu/PlayersPage';
 import { PlayerModal } from './menu/PlayerModal';
 import { PromptDialog, type Prompt } from './menu/PromptDialog';
 import { Home } from './pages/Home';
-import { LiveMap } from './pages/LiveMap';
 import { Players } from './pages/Players';
 import { PlayerPage } from './pages/PlayerPage';
 import { Punishments } from './pages/Punishments';
@@ -48,7 +47,6 @@ interface OpenPayload {
 
 type Page =
   | 'overview'
-  | 'map'
   | 'ranks'
   | 'reports'
   | 'players'
@@ -71,7 +69,6 @@ const NAV: {
     group: 'Overview',
     items: [
       { id: 'overview', note: 'Server numbers at a glance', label: 'Dashboard', icon: 'dashboard' },
-      { id: 'map', note: 'Where every player is, live', label: 'Live Map', icon: 'map' },
       {
         id: 'reports',
         note: 'Reports waiting for staff',
@@ -275,7 +272,6 @@ export function AdminApp({ payload }: { payload: unknown }) {
       {view === 'online' && (
         <PlayersPage key={query} maxPlayers={open.maxPlayers ?? 48} search={query} onOpen={setModal} />
       )}
-      {view === 'map' && <LiveMap onOpen={setModal} />}
       {view === 'reports' && <Reports />}
       {view === 'players' && <Players />}
       {view === 'matches' && <Matches />}
