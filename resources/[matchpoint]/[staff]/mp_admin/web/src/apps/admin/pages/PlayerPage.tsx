@@ -44,6 +44,7 @@ interface InvItem {
   metadata: Record<string, unknown> | unknown[];
 }
 interface Profile {
+  avatar?: string | null;
   accountId: number;
   name: string;
   rank: string | null;
@@ -490,7 +491,9 @@ export function PlayerPage({ accountId, onBack }: { accountId: number; onBack: (
       </button>
 
       <section className={styles.hero}>
-        <div className={styles.heroAvatar}>{(p.name.trim()[0] ?? '?').toUpperCase()}</div>
+        <div className={styles.heroAvatar}>
+          {p.avatar ? <img src={p.avatar} alt="" /> : (p.name.trim()[0] ?? '?').toUpperCase()}
+        </div>
         <div className={styles.heroMain}>
           <div className={styles.heroName}>
             {p.name}

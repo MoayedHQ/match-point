@@ -33,6 +33,7 @@ server_scripts({
     'server/menu.lua',
     'server/ranks.lua',
     'server/radio.lua',
+    'server/server.lua',
 })
 
 client_scripts({

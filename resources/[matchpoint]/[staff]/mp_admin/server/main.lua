@@ -217,6 +217,13 @@ local function profile(actor, accountId)
     if src and started('mp_inventory') and has(actor, 'inventory.view') then
         data.inventory = exports.mp_inventory:AdminViewInventory(actor, src)
     end
+    data.notes = DB.query(
+        'SELECT id, note, author_name, created_at FROM mp_player_note_log WHERE account_id = ? ORDER BY id DESC LIMIT 30',
+        { accountId }
+    ) or {}
+    if started('mp_shop') and has(actor, 'coins.manage') then
+        data.coins = exports.mp_shop:GetBalance(accountId) or 0
+    end
     return data
 end
 
@@ -514,6 +521,33 @@ actions.clearInventory = {
     end,
 }
 
+actions.coins = {
+    permission = 'coins.manage',
+    run = function(actor, accountId, _, params)
+        if not started('mp_shop') then
+            return false, 'shop unavailable'
+        end
+        local amount = params.amount
+        if not amount or amount < 1 or amount > 1000000 then
+            return false, 'invalid amount'
+        end
+        if params.mode ~= 'add' and params.mode ~= 'take' then
+            return false, 'invalid mode'
+        end
+        local actorName = actor == 0 and 'console' or base:GetActor(actor).name
+        local ok, result
+        if params.mode == 'add' then
+            ok, result = exports.mp_shop:Credit(accountId, amount, 'staff')
+        else
+            ok, result = exports.mp_shop:Take(accountId, amount, 'staff', actorName)
+        end
+        if not ok then
+            return false, type(result) == 'string' and result or 'coins could not be changed'
+        end
+        return true, nil, { mode = params.mode, amount = amount }
+    end,
+}
+
 local ACTION_NAMES = util.keys(actions)
 
 local PARAMS = S.object({
@@ -528,7 +562,7 @@ local PARAMS = S.object({
     slot = S.optional(S.int(1, 200)),
     board = S.optional(S.enum({ 'ranked' })),
     field = S.optional(S.string(1, 24, { pattern = '^[%a_]+$' })),
-    mode = S.optional(S.enum({ 'set', 'add' })),
+    mode = S.optional(S.enum({ 'set', 'add', 'take' })),
     amount = S.optional(S.int(-1000000, 1000000)),
     name = S.optional(S.string(0, 24, { sanitize = true })),
     color = S.optional(S.string(7, 7, { pattern = '^#%x%x%x%x%x%x$' })),
@@ -657,6 +691,10 @@ MP.callback.register('mp_admin:profile', {
     local data, err = profile(src, accountId)
     if not data then
         return false, err
+    end
+    if data.src then
+        local card = discordCard(data.src)
+        data.avatar = card and card.avatar or nil
     end
     return true, data
 end)
@@ -1302,3 +1340,129 @@ for _, format in ipairs({ 'vec2', 'vec3', 'vec4', 'heading' }) do
         end
     end)
 end
+
+local NOTE_LOG_MAX = 500
+
+MP.callback.register('mp_admin:notes', {
+    permission = 'player.search',
+    rate = { 4, 1 },
+    schema = {
+        S.object({
+            accountId = S.int(1, 2147483647),
+            op = S.enum({ 'add', 'delete' }),
+            text = S.optional(S.string(1, NOTE_LOG_MAX, { sanitize = true })),
+            id = S.optional(S.int(1, 9007199254740991)),
+        }),
+    },
+}, function(src, data)
+    local allowed, why = base:CanTargetAccount(src, data.accountId)
+    if not allowed and base:GetAccountId(src) ~= data.accountId then
+        return false, why or 'forbidden'
+    end
+    if data.op == 'add' then
+        local text = util.trim(((data.text or ''):gsub('[\0-\8\11-\31\127]', '')))
+        if text == '' then
+            return false, 'note is empty'
+        end
+        local inserted = DB.insert(
+            'INSERT INTO mp_player_note_log (account_id, author_account, author_name, note) VALUES (?, ?, ?, ?)',
+            { data.accountId, base:GetAccountId(src), base:GetActor(src).name, text }
+        )
+        if not inserted then
+            return false, 'database unavailable'
+        end
+        base:Audit(src, 'admin.noteAdd', data.accountId, { note = util.sanitizeText(text, 200) })
+    else
+        if not data.id then
+            return false, 'missing note'
+        end
+        local removed = DB.update(
+            'DELETE FROM mp_player_note_log WHERE id = ? AND account_id = ?',
+            { data.id, data.accountId }
+        )
+        if not removed or removed < 1 then
+            return false, 'note not found'
+        end
+        base:Audit(src, 'admin.noteDelete', data.accountId, { id = data.id })
+    end
+    return true,
+        DB.query(
+            'SELECT id, note, author_name, created_at FROM mp_player_note_log WHERE account_id = ? ORDER BY id DESC LIMIT 30',
+            { data.accountId }
+        ) or {}
+end)
+
+local function zoneOf(src)
+    if started('mp_spawn') then
+        local ok, zone = pcall(function()
+            return exports.mp_spawn:GetZone(src)
+        end)
+        if ok and type(zone) == 'table' and type(zone.key) == 'string' then
+            return zone.key
+        end
+    end
+    return nil
+end
+
+MP.callback.register('mp_admin:map', { permission = 'admin.menu', rate = { 3, 1 } }, function()
+    local list = {}
+    for _, player in ipairs(base:GetLoadedPlayers()) do
+        local ped = GetPlayerPed(player.src)
+        if ped ~= 0 then
+            local at = GetEntityCoords(ped)
+            list[#list + 1] = {
+                src = player.src,
+                accountId = player.accountId,
+                name = player.name,
+                label = identity:GetLabel(player.src) or tostring(player.accountId),
+                x = math.floor(at.x * 10 + 0.5) / 10,
+                y = math.floor(at.y * 10 + 0.5) / 10,
+                z = math.floor(at.z * 10 + 0.5) / 10,
+                bucket = GetPlayerRoutingBucket(player.src),
+                health = GetEntityHealth(ped),
+                inMatch = Admin.inMatch(player.src),
+                zone = zoneOf(player.src),
+                frozen = frozen[player.src] == true,
+            }
+        end
+    end
+    return true, list
+end)
+
+local BULK_ACTIONS = { heal = true, revive = true, bring = true, freeze = true, unfreeze = true, kick = true }
+
+MP.callback.register('mp_admin:bulk', {
+    permission = 'admin.menu',
+    rate = { 2, 1 },
+    schema = {
+        S.object({
+            action = S.enum(util.keys(BULK_ACTIONS)),
+            ids = S.array(S.int(1, 2147483647), 32, 1),
+            reason = S.optional(S.string(0, 200, { sanitize = true })),
+        }),
+    },
+}, function(src, data)
+    local name, params = data.action, {}
+    if name == 'freeze' or name == 'unfreeze' then
+        params.frozen = name == 'freeze'
+        name = 'freeze'
+    elseif name == 'kick' then
+        if not data.reason or util.trim(data.reason) == '' then
+            return false, 'reason required'
+        end
+        params.reason = data.reason
+    end
+    local seen, done, failed = {}, 0, {}
+    for _, accountId in ipairs(data.ids) do
+        if not seen[accountId] then
+            seen[accountId] = true
+            local ok, err = runAction(src, name, accountId, params)
+            if ok then
+                done = done + 1
+            else
+                failed[#failed + 1] = { accountId = accountId, error = err }
+            end
+        end
+    end
+    return true, { done = done, failed = failed }
+end)

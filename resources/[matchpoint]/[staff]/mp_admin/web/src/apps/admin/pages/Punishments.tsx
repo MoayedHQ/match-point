@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Icon } from '../../../components/Icon';
+import type { IconName } from '../../../components/Icon';
 import { Spinner } from '../../../components/Controls';
-import { api, Badge, Empty, fmtAgo, fmtDuration, runAction, useAdmin } from '../shared';
+import { api, fmtAgo, fmtDuration, runAction, useAdmin } from '../shared';
+import { Orbit, Scoped, type OrbitNode } from '../menu/Orbit';
+import menu from '../menu/menu.module.css';
 import styles from '../admin.module.css';
 
 interface Row {
@@ -24,6 +26,7 @@ const REVOKE: Record<string, string> = {
   warn: 'player.warn',
   mute: 'player.mute',
 };
+const ICONS: Record<string, IconName> = { ban: 'ban', jail: 'lock', mute: 'megaphone', warn: 'alert' };
 const FILTERS = [
   { id: 'active', label: 'Active' },
   { id: 'ban', label: 'Bans' },
@@ -48,69 +51,67 @@ export function Punishments() {
     load(filter);
   }, [filter]);
 
+  const revoke = async (r: Row) => {
+    const why = await ctx.ask({ title: `Revoke #${r.id}?`, input: 'Reason', confirmLabel: 'Revoke' });
+    if (
+      typeof why === 'string' &&
+      (await runAction(ctx, r.account_id, 'revoke', { punishmentId: r.id, reason: why }, 'Revoke'))
+    )
+      load();
+  };
+
+  const nodes: OrbitNode[] = (rows ?? []).map((r) => {
+    const open = {
+      name: 'Open file',
+      icon: 'user' as IconName,
+      text: r.reason,
+      run: () => ctx.openPlayer(r.account_id),
+    };
+    const canRevoke = Boolean(REVOKE[r.type] && ctx.can(REVOKE[r.type]) && r.active && !r.revoked_at);
+    return {
+      key: r.id,
+      label: r.account_name,
+      icon: ICONS[r.type] ?? 'alert',
+      flag: r.active && !r.revoked_at ? (r.type === 'ban' ? 'danger' : 'warn') : undefined,
+      title: `${r.type} · ${r.account_name}`,
+      text: r.reason,
+      extra: (
+        <>
+          #{r.id} · account #{r.account_id} · {r.actor_name} · {fmtAgo(r.created_at)}
+          {(r.type === 'ban' || r.type === 'jail' || r.type === 'mute') && ` · ${fmtDuration(r.duration_seconds)}`}
+          {r.active && r.remaining !== null ? ` · ${fmtDuration(r.remaining)} left` : ''}
+        </>
+      ),
+      actions: canRevoke
+        ? [open, { name: 'Revoke', icon: 'unlock' as IconName, text: r.reason, danger: true, run: () => revoke(r) }]
+        : [open],
+    };
+  });
+
   return (
-    <div className={styles.page}>
-      <header className={styles.pageHead}>
-        <div>
-          <div className="eyebrow">Server-wide</div>
-          <h1 className={styles.pageTitle}>Records</h1>
-        </div>
-      </header>
-      <div className={styles.segmented}>
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            className={`${styles.segment} ${filter === f.id ? styles.segmentActive : ''}`}
-            onClick={() => setFilter(f.id)}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
-      {!rows && (
-        <div className={styles.center}>
-          <Spinner />
-        </div>
-      )}
-      {rows && rows.length === 0 && <Empty text="Nothing to show" />}
-      <div className={styles.list}>
-        {rows?.map((r) => (
-          <div key={r.id} className={styles.listRow} onClick={() => ctx.openPlayer(r.account_id)}>
-            <div className={styles.listMain}>
-              <div className={styles.listTitle}>
-                <Badge tone={r.type === 'ban' ? 'danger' : r.type === 'jail' ? 'warning' : 'muted'}>{r.type}</Badge>
-                <strong>{r.account_name}</strong>
-                <span className="mono">#{r.account_id}</span>
-              </div>
-              <div className={styles.listSub}>{r.reason}</div>
-              <div className={styles.listMeta}>
-                #{r.id} · {r.actor_name} · {fmtAgo(r.created_at)}
-                {(r.type === 'ban' || r.type === 'jail' || r.type === 'mute') &&
-                  ` · ${fmtDuration(r.duration_seconds)}`}
-                {r.active && r.remaining !== null ? ` · ${fmtDuration(r.remaining)} left` : ''}
-              </div>
+    <Orbit
+      nodes={nodes}
+      per={10}
+      empty={rows ? 'Nothing to show' : <Spinner />}
+      head={
+        <Scoped className={menu.oScope}>
+          <div className={menu.oBar}>
+            <div className="eyebrow">Server-wide records</div>
+            <div className={styles.segmented}>
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`${styles.segment} ${filter === f.id ? styles.segmentActive : ''}`}
+                  onClick={() => setFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
-            {REVOKE[r.type] && ctx.can(REVOKE[r.type]) && r.active && !r.revoked_at && (
-              <button
-                type="button"
-                className="btn btn-sm"
-                onClick={async (e) => {
-                  e.stopPropagation();
-                  const why = await ctx.ask({ title: `Revoke #${r.id}?`, input: 'Reason', confirmLabel: 'Revoke' });
-                  if (
-                    typeof why === 'string' &&
-                    (await runAction(ctx, r.account_id, 'revoke', { punishmentId: r.id, reason: why }, 'Revoke'))
-                  )
-                    load();
-                }}
-              >
-                <Icon name="unlock" size={13} /> Revoke
-              </button>
-            )}
           </div>
-        ))}
-      </div>
-    </div>
+        </Scoped>
+      }
+    />
   );
 }

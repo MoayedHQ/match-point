@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { Spinner } from '../../../components/Controls';
 import { playSound } from '../../../core/audio';
-import { api, Badge, Card, Empty, runAction, useAdmin } from '../shared';
+import { api, Badge, Card, runAction, useAdmin } from '../shared';
+import { Orbit, type OrbitNode } from '../menu/Orbit';
 import styles from '../admin.module.css';
 
 interface Player {
@@ -163,149 +164,125 @@ export function Matches() {
       </div>
     );
 
-  return (
-    <div className={styles.page}>
-      <header className={styles.pageHead}>
-        <div>
-          <div className="eyebrow">{list.length} running</div>
-          <h1 className={styles.pageTitle}>Matches</h1>
-        </div>
-      </header>
+  const nodes: OrbitNode[] = list.map((m) => {
+    const phase = PHASES[m.phase] ?? { label: m.phase, tone: 'muted' as const };
+    const running = m.phase === 'live' || m.paused;
+    return {
+      key: m.id,
+      label: `${m.mode} ${m.arena}`,
+      mark: `${m.scoreA}-${m.scoreB}`,
+      flag: m.paused ? 'warn' : m.phase === 'live' ? 'live' : undefined,
+      title: `${m.mode} / ${m.arena}`,
+      text: `${phase.label} · Round ${m.round}`,
+      actions: [
+        {
+          name: m.paused ? 'Resume' : 'Pause',
+          icon: m.paused ? 'play' : 'lock',
+          disabled: busy || !running,
+          run: () =>
+            run({ action: 'pause', match: m.id, value: !m.paused }, m.paused ? 'Match resumed' : 'Match paused'),
+        },
+        {
+          name: 'End round',
+          icon: 'clock',
+          disabled: busy || m.phase !== 'live',
+          run: () => run({ action: 'endRound', match: m.id }, 'Round ended as a draw'),
+        },
+        {
+          name: 'Team A wins',
+          icon: 'star',
+          disabled: busy,
+          run: () =>
+            confirm(
+              'Team A wins?',
+              'The match ends now and ratings are applied.',
+              'Declare',
+              { action: 'stop', match: m.id, team: 'A' },
+              'Team A declared winner',
+            ),
+        },
+        {
+          name: 'Team B wins',
+          icon: 'star',
+          disabled: busy,
+          run: () =>
+            confirm(
+              'Team B wins?',
+              'The match ends now and ratings are applied.',
+              'Declare',
+              { action: 'stop', match: m.id, team: 'B' },
+              'Team B declared winner',
+            ),
+        },
+        {
+          name: 'Cancel match',
+          icon: 'ban',
+          danger: true,
+          disabled: busy,
+          run: () =>
+            confirm(
+              'Cancel this match?',
+              'Everyone returns to the lobby and no ratings change.',
+              'Cancel match',
+              { action: 'stop', match: m.id },
+              'Match cancelled',
+            ),
+        },
+      ],
+      detail: () => (
+        <Card title={`${m.mode} / ${m.arena}`} icon="target" action={<Badge tone={phase.tone}>{phase.label}</Badge>}>
+          <div className={styles.matchScore}>
+            <button
+              type="button"
+              className={styles.chip}
+              disabled={busy}
+              onClick={() => run({ action: 'score', match: m.id, team: 'A', delta: -1 }, 'Score updated')}
+            >
+              <Icon name="minus" size={12} />
+            </button>
+            <b>{m.scoreA}</b>
+            <button
+              type="button"
+              className={styles.chip}
+              disabled={busy}
+              onClick={() => run({ action: 'score', match: m.id, team: 'A', delta: 1 }, 'Score updated')}
+            >
+              <Icon name="plus" size={12} />
+            </button>
+            <span>Round {m.round}</span>
+            <button
+              type="button"
+              className={styles.chip}
+              disabled={busy}
+              onClick={() => run({ action: 'score', match: m.id, team: 'B', delta: -1 }, 'Score updated')}
+            >
+              <Icon name="minus" size={12} />
+            </button>
+            <b>{m.scoreB}</b>
+            <button
+              type="button"
+              className={styles.chip}
+              disabled={busy}
+              onClick={() => run({ action: 'score', match: m.id, team: 'B', delta: 1 }, 'Score updated')}
+            >
+              <Icon name="plus" size={12} />
+            </button>
+          </div>
 
-      {list.length === 0 && <Empty text="No ranked matches are running" />}
-
-      {list.map((m) => {
-        const phase = PHASES[m.phase] ?? { label: m.phase, tone: 'muted' as const };
-        const running = m.phase === 'live' || m.paused;
-        return (
-          <Card
-            key={m.id}
-            title={`${m.mode} / ${m.arena}`}
-            icon="target"
-            action={<Badge tone={phase.tone}>{phase.label}</Badge>}
-          >
-            <div className={styles.matchScore}>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy}
-                onClick={() => run({ action: 'score', match: m.id, team: 'A', delta: -1 }, 'Score updated')}
-              >
-                <Icon name="minus" size={12} />
-              </button>
-              <b>{m.scoreA}</b>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy}
-                onClick={() => run({ action: 'score', match: m.id, team: 'A', delta: 1 }, 'Score updated')}
-              >
-                <Icon name="plus" size={12} />
-              </button>
-              <span>
-                Round {m.round}
-              </span>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy}
-                onClick={() => run({ action: 'score', match: m.id, team: 'B', delta: -1 }, 'Score updated')}
-              >
-                <Icon name="minus" size={12} />
-              </button>
-              <b>{m.scoreB}</b>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy}
-                onClick={() => run({ action: 'score', match: m.id, team: 'B', delta: 1 }, 'Score updated')}
-              >
-                <Icon name="plus" size={12} />
-              </button>
+          <div className={styles.matchTeams}>
+            <div>{m.teamA.map((p) => row(m, p))}</div>
+            <div>
+              {m.teamB.length === 0 ? (
+                <span className={styles.listMeta}>No opponents</span>
+              ) : (
+                m.teamB.map((p) => row(m, p))
+              )}
             </div>
+          </div>
+        </Card>
+      ),
+    };
+  });
 
-            <div className={styles.matchTeams}>
-              <div>{m.teamA.map((p) => row(m, p))}</div>
-              <div>
-                {m.teamB.length === 0 ? (
-                  <span className={styles.listMeta}>No opponents</span>
-                ) : (
-                  m.teamB.map((p) => row(m, p))
-                )}
-              </div>
-            </div>
-
-            <div className={styles.chipRow}>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy || !running}
-                onClick={() =>
-                  run({ action: 'pause', match: m.id, value: !m.paused }, m.paused ? 'Match resumed' : 'Match paused')
-                }
-              >
-                <Icon name={m.paused ? 'play' : 'lock'} size={12} /> {m.paused ? 'Resume' : 'Pause'}
-              </button>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy || m.phase !== 'live'}
-                onClick={() => run({ action: 'endRound', match: m.id }, 'Round ended as a draw')}
-              >
-                <Icon name="clock" size={12} /> End round
-              </button>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy}
-                onClick={() =>
-                  confirm(
-                    'Team A wins?',
-                    'The match ends now and ratings are applied.',
-                    'Declare',
-                    { action: 'stop', match: m.id, team: 'A' },
-                    'Team A declared winner',
-                  )
-                }
-              >
-                <Icon name="star" size={12} /> Team A wins
-              </button>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy}
-                onClick={() =>
-                  confirm(
-                    'Team B wins?',
-                    'The match ends now and ratings are applied.',
-                    'Declare',
-                    { action: 'stop', match: m.id, team: 'B' },
-                    'Team B declared winner',
-                  )
-                }
-              >
-                <Icon name="star" size={12} /> Team B wins
-              </button>
-              <button
-                type="button"
-                className={styles.chip}
-                disabled={busy}
-                onClick={() =>
-                  confirm(
-                    'Cancel this match?',
-                    'Everyone returns to the lobby and no ratings change.',
-                    'Cancel match',
-                    { action: 'stop', match: m.id },
-                    'Match cancelled',
-                  )
-                }
-              >
-                <Icon name="ban" size={12} /> Cancel match
-              </button>
-            </div>
-          </Card>
-        );
-      })}
-    </div>
-  );
+  return <Orbit nodes={nodes} wing empty="No ranked matches are running" />;
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { Spinner } from '../../../components/Controls';
-import { api, Badge, Empty, fmtAgo, RankBadge, useAdmin } from '../shared';
+import { api, Badge, fmtAgo, RankBadge, useAdmin } from '../shared';
+import { Orbit, Scoped, type OrbitNode } from '../menu/Orbit';
+import menu from '../menu/menu.module.css';
 import styles from '../admin.module.css';
 
 interface Online {
@@ -51,88 +53,79 @@ export function Players() {
     }, 280);
   };
 
+  const nodes: OrbitNode[] = results
+    ? results.map((r) => ({
+        key: `a${r.id}`,
+        label: r.name,
+        mark: r.display_id ?? r.id,
+        flag: r.src ? ('live' as const) : undefined,
+        title: r.name,
+        sub: r.src ? `Online · server ${r.src}` : `Offline · ${fmtAgo(r.last_seen_at)}`,
+        text: `${r.src ? `Online · server ${r.src}` : `Offline · ${fmtAgo(r.last_seen_at)}`}${r.matched?.length ? ` · ${r.matched.join(', ')}` : ''}`,
+        extra: (
+          <>
+            <span className="mono">#{r.id}</span> <RankBadge name={r.rank_name} />
+          </>
+        ),
+        hint: 'Open file',
+        run: () => ctx.openPlayer(r.id),
+      }))
+    : (online ?? []).map((r) => ({
+        key: `s${r.src}`,
+        label: r.name,
+        mark: r.label,
+        flag: r.jailed ? ('warn' as const) : undefined,
+        title: r.name,
+        sub: `Permanent #${r.accountId}`,
+        text: `Server ${r.src} · Permanent #${r.accountId}`,
+        extra: (
+          <>
+            {r.accountId === ctx.self && <Badge tone="accent">You</Badge>}{' '}
+            {r.jailed && <Badge tone="warning">Jailed</Badge>} <RankBadge name={r.rank} />
+          </>
+        ),
+        hint: 'Open file',
+        run: () => ctx.openPlayer(r.accountId),
+      }));
+
   return (
-    <div className={styles.page}>
-      <header className={styles.pageHead}>
-        <div>
-          <div className="eyebrow">{online ? `${online.length} online` : 'Loading'}</div>
-          <h1 className={styles.pageTitle}>Players</h1>
-        </div>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={load} title="Refresh">
-          <Icon name="refresh" size={14} />
-        </button>
-      </header>
-
-      {ctx.can('player.search') && (
-        <div className={styles.searchBox}>
-          <Icon name="search" size={15} />
-          <input
-            className={styles.searchInput}
-            placeholder="1042, s:12, d:-1 or a name"
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-          {query && (
-            <button type="button" className={styles.clear} onClick={() => search('')}>
-              <Icon name="x" size={13} />
-            </button>
-          )}
-        </div>
-      )}
-
-      {results ? (
-        <>
-          <div className="eyebrow">
-            {results.length} result{results.length === 1 ? '' : 's'}
-          </div>
-          {results.length === 0 && <Empty text="No matching accounts" />}
-          <div className={`${styles.list} ${styles.gridList}`}>
-            {results.map((r) => (
-              <button key={r.id} type="button" className={styles.listRow} onClick={() => ctx.openPlayer(r.id)}>
-                <span className={styles.idBadge}>{r.display_id ?? r.id}</span>
-                <div className={styles.listMain}>
-                  <div className={styles.listTitle}>
-                    <strong>{r.name}</strong>
-                    <span className="mono">#{r.id}</span>
-                  </div>
-                  <div className={styles.listMeta}>
-                    {r.src ? `Online · server ${r.src}` : `Offline · ${fmtAgo(r.last_seen_at)}`}
-                    {r.matched?.length ? ` · ${r.matched.join(', ')}` : ''}
-                  </div>
-                </div>
-                <RankBadge name={r.rank_name} />
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <>
-          {!online && (
-            <div className={styles.center}>
-              <Spinner />
+    <Orbit
+      nodes={nodes}
+      roster
+      per={5}
+      empty={results ? 'No matching accounts' : online ? 'No players online' : <Spinner />}
+      head={
+        <Scoped className={menu.oScope}>
+          <div className={menu.oBar}>
+            <div className="eyebrow">
+              {results
+                ? `${results.length} result${results.length === 1 ? '' : 's'}`
+                : online
+                  ? `${online.length} online`
+                  : 'Loading'}
             </div>
-          )}
-          {online && online.length === 0 && <Empty text="No players online" />}
-          <div className={`${styles.list} ${styles.gridList}`}>
-            {online?.map((r) => (
-              <button key={r.src} type="button" className={styles.listRow} onClick={() => ctx.openPlayer(r.accountId)}>
-                <span className={styles.idBadge}>{r.label}</span>
-                <div className={styles.listMain}>
-                  <div className={styles.listTitle}>
-                    <strong>{r.name}</strong>
-                    {r.accountId === ctx.self && <Badge tone="accent">You</Badge>}
-                  </div>
-                  <div className={styles.listMeta}>
-                    Server {r.src} · Permanent #{r.accountId}
-                  </div>
-                </div>
-                {r.jailed && <Badge tone="warning">Jailed</Badge>}
-                <RankBadge name={r.rank} />
-              </button>
-            ))}
+            {ctx.can('player.search') && (
+              <div className={styles.searchBox}>
+                <Icon name="search" size={15} />
+                <input
+                  className={styles.searchInput}
+                  placeholder="1042, s:12, d:-1 or a name"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                />
+                {query && (
+                  <button type="button" className={styles.clear} onClick={() => search('')}>
+                    <Icon name="x" size={13} />
+                  </button>
+                )}
+              </div>
+            )}
+            <button type="button" className="btn btn-sm btn-ghost" onClick={load} title="Refresh">
+              <Icon name="refresh" size={14} />
+            </button>
           </div>
-        </>
-      )}
-    </div>
+        </Scoped>
+      }
+    />
   );
 }

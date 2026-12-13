@@ -3,6 +3,7 @@ import { Icon, type IconName } from '../../../components/Icon';
 import { api, fmtDate, fmtDuration, RankBadge, useAdmin } from '../shared';
 import type { RankData, RankDef } from '../pages/Ranks';
 import type { Prompt } from './PromptDialog';
+import { CoinsBox, NotesLog, type NoteEntry } from './Extras';
 import styles from './menu.module.css';
 
 interface Punishment {
@@ -16,6 +17,7 @@ interface Punishment {
   revoked_by_name: string | null;
 }
 interface Profile {
+  avatar?: string | null;
   rank: string | null;
   assignedRank?: string | null;
   accountId: number;
@@ -29,6 +31,8 @@ interface Profile {
   sessionSeconds: number;
   note: string;
   noteAuthor?: string | null;
+  notes?: NoteEntry[];
+  coins?: number;
   punishments: Punishment[];
   identifiers?: { identifier: string }[];
   currentIdentifiers?: string[];
@@ -88,18 +92,19 @@ export function PlayerModal({
   onClose,
   onFullProfile,
   onHide,
+  inline,
 }: {
   accountId: number;
   prompt: (value: Prompt) => void;
   onClose: () => void;
   onFullProfile: () => void;
   onHide: () => void;
+  inline?: boolean;
 }) {
   const ctx = useAdmin();
   const [tab, setTab] = useState<Tab>('actions');
   const [data, setData] = useState<Profile | null>(null);
   const [error, setError] = useState('');
-  const [note, setNote] = useState('');
   const [reason, setReason] = useState('');
   const [duration, setDuration] = useState('2h');
   const [amount, setAmount] = useState('1');
@@ -116,7 +121,6 @@ export function PlayerModal({
       return;
     }
     setData(result.data);
-    setNote(result.data.note);
     setRank(result.data.assignedRank ?? '');
   };
   useEffect(() => {
@@ -351,7 +355,7 @@ export function PlayerModal({
               </>
             )}
             <section className={styles.aCard}>
-              <h4>Match Point</h4>
+              <h4>Full profile</h4>
               <div className={styles.buttonRow}>
                 <button type="button" className={styles.outlined} onClick={onFullProfile}>
                   <Icon name="idCard" size={16} />
@@ -401,32 +405,8 @@ export function PlayerModal({
               Details
             </button>
           </p>
-          <textarea
-            rows={4}
-            maxLength={2000}
-            dir="auto"
-            placeholder="Notes about this player..."
-            aria-label="Notes about this player"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <div className={styles.buttonRow}>
-            <button
-              type="button"
-              className={styles.outlined}
-              disabled={note === data.note}
-              onClick={async () => {
-                if (await menu('note', { text: note }, 'Player note changed.')) load();
-              }}
-            >
-              Save Note
-            </button>
-            {data.noteAuthor && (
-              <p>
-                Last edited by <span>{data.noteAuthor}</span>
-              </p>
-            )}
-          </div>
+          {data.coins !== undefined && <CoinsBox accountId={data.accountId} balance={data.coins} onChange={load} />}
+          <NotesLog key={data.accountId} accountId={data.accountId} initial={data.notes ?? []} />
         </>
       );
     }
@@ -545,16 +525,18 @@ export function PlayerModal({
 
   return (
     <div
-      className={styles.overlay}
+      className={`${styles.overlay} ${inline ? styles.inline : ''}`}
       data-admin-layer
       onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (!inline && e.target === e.currentTarget) onClose();
       }}
     >
       <div className={styles.modal} role="dialog" aria-label="Player">
         <aside className={styles.mSide}>
           <span className={styles.mId}>{data?.src != null ? String(data.src).padStart(2, '0') : '--'}</span>
-          <span className={styles.mAvatar}>{(data?.name?.trim()[0] ?? '?').toUpperCase()}</span>
+          <span className={styles.mAvatar}>
+            {data?.avatar ? <img src={data.avatar} alt="" /> : (data?.name?.trim()[0] ?? '?').toUpperCase()}
+          </span>
           <h2>{data?.name ?? ''}</h2>
           <div className={styles.mTags}>
             <em className={data?.online ? styles.mOn : ''}>

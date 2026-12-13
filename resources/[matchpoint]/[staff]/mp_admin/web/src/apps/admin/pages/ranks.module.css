@@ -140,7 +140,6 @@
   }
 }
 
-
 .list.list {
   gap: 6px;
 }
@@ -184,11 +183,11 @@
 }
 .rank.on,
 .rank.on:hover {
-  border-color: #f2d40c;
-  background: linear-gradient(90deg, rgba(242, 212, 12, 0.16), rgba(16, 16, 16, 0.72));
+  border-color: #e6192e;
+  background: linear-gradient(90deg, rgba(230, 25, 46, 0.16), rgba(16, 16, 16, 0.72));
 }
 .rank.on small {
-  -webkit-text-stroke-color: #f2d40c;
+  -webkit-text-stroke-color: #e6192e;
 }
 .member.member {
   margin-bottom: 4px;
@@ -196,4 +195,43 @@
   border: 1px solid rgba(236, 236, 236, 0.06);
   border-radius: 10px;
   background: rgba(236, 236, 236, 0.03);
+}
+
+.list.list.list {
+  gap: 0;
+}
+.rank.rank.rank {
+  height: 50px;
+  padding: 0 4px 0 16px;
+  overflow: visible;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.08);
+  border-radius: 0;
+  background: none;
+  transform: none;
+}
+.rank.rank.rank:hover {
+  border-bottom-color: rgba(236, 236, 236, 0.3);
+  transform: none;
+}
+.rank.rank.rank i {
+  top: 50%;
+  bottom: auto;
+  width: 6px;
+  height: 6px;
+  margin-top: -3px;
+  border-radius: 50%;
+}
+.rank.rank.on,
+.rank.rank.on:hover {
+  border-bottom-color: #e6192e;
+  background: none;
+}
+.member.member.member {
+  margin-bottom: 0;
+  padding: 10px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.07);
+  border-radius: 0;
+  background: none;
 }

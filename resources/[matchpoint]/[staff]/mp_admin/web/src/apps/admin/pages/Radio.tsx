@@ -3,6 +3,7 @@ import { Icon } from '../../../components/Icon';
 import { Spinner } from '../../../components/Controls';
 import { playSound } from '../../../core/audio';
 import { api, Badge, Card, Empty, useAdmin } from '../shared';
+import { Orbit, type OrbitNode } from '../menu/Orbit';
 import styles from '../admin.module.css';
 
 type Mode = 'blocked' | 'restricted';
@@ -108,56 +109,89 @@ export function Radio() {
       </div>
     );
 
-  return (
-    <div className={styles.page}>
-      <header className={styles.pageHead}>
-        <div>
-          <div className="eyebrow">{state.channels.length} managed</div>
-          <h1 className={styles.pageTitle}>Radio</h1>
-        </div>
-      </header>
+  const reopen = async (channel: Channel) => {
+    if (
+      await ctx.ask({
+        title: `Open ${format(channel.frequency)} again?`,
+        message: 'Everyone can join it and its access list is deleted.',
+        confirmLabel: 'Open',
+        danger: true,
+      })
+    ) {
+      run({ action: 'remove', frequency: channel.frequency }, `${format(channel.frequency)} is open`);
+    }
+  };
 
-      <Card title="Block or restrict a frequency" icon="lock">
-        <input
-          className="input"
-          placeholder="Frequency, for example 125.5"
-          maxLength={6}
-          value={frequency}
-          onChange={(e) => setFrequency(e.target.value.replace(/[^0-9.,]/g, ''))}
-        />
-        <div className={styles.chipRow}>
-          {MODES.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              className={`${styles.chip} ${mode === item.id ? styles.queueChipOn : ''}`}
-              onClick={() => setMode(item.id)}
-            >
-              {item.label}
+  const nodes: OrbitNode[] = [
+    {
+      key: 'new',
+      label: 'New frequency',
+      icon: 'plus',
+      title: `${state.channels.length} managed`,
+      text: state.channels.length === 0 ? 'Every frequency is open' : 'Block or restrict a frequency',
+      detail: () => (
+        <>
+          <Card title="Block or restrict a frequency" icon="lock">
+            <input
+              className="input"
+              placeholder="Frequency, for example 125.5"
+              maxLength={6}
+              value={frequency}
+              onChange={(e) => setFrequency(e.target.value.replace(/[^0-9.,]/g, ''))}
+            />
+            <div className={styles.chipRow}>
+              {MODES.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`${styles.chip} ${mode === item.id ? styles.queueChipOn : ''}`}
+                  onClick={() => setMode(item.id)}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            <input
+              className="input"
+              placeholder="Name shown on the radio (optional)"
+              maxLength={32}
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+            />
+            <button type="button" className="btn btn-primary" disabled={busy || !frequency.trim()} onClick={save}>
+              <Icon name="plus" size={14} /> Save frequency
             </button>
-          ))}
-        </div>
-        <input
-          className="input"
-          placeholder="Name shown on the radio (optional)"
-          maxLength={32}
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-        />
-        <button type="button" className="btn btn-primary" disabled={busy || !frequency.trim()} onClick={save}>
-          <Icon name="plus" size={14} /> Save frequency
-        </button>
-      </Card>
-
-      {state.channels.length === 0 && (
-        <Card title="Managed frequencies" icon="radio">
-          <Empty text="Every frequency is open" />
-        </Card>
-      )}
-
-      {state.channels.map((channel) => (
+          </Card>
+        </>
+      ),
+    },
+    ...state.channels.map((channel): OrbitNode => ({
+      key: channel.frequency,
+      label: channel.label || `${format(channel.frequency)} MHz`,
+      mark: format(channel.frequency),
+      flag: channel.mode === 'blocked' ? 'danger' : 'warn',
+      title: `${format(channel.frequency)} MHz${channel.label ? ` / ${channel.label}` : ''}`,
+      text: channel.mode === 'blocked' ? 'Blocked for everyone' : `Restricted / ${channel.online} on`,
+      actions: [
+        {
+          name: channel.mode === 'blocked' ? 'Make restricted' : 'Block for everyone',
+          icon: channel.mode === 'blocked' ? 'unlock' : 'lock',
+          disabled: busy,
+          run: () =>
+            run(
+              {
+                action: 'set',
+                frequency: channel.frequency,
+                mode: channel.mode === 'blocked' ? 'restricted' : 'blocked',
+                label: channel.label ?? '',
+              },
+              'Frequency updated',
+            ),
+        },
+        { name: 'Open again', icon: 'trash', danger: true, disabled: busy, run: () => reopen(channel) },
+      ],
+      detail: () => (
         <Card
-          key={channel.frequency}
           title={`${format(channel.frequency)} MHz${channel.label ? `  /  ${channel.label}` : ''}`}
           icon="radio"
           action={
@@ -166,6 +200,7 @@ export function Radio() {
             </Badge>
           }
         >
+          {channel.mode === 'blocked' && <Empty text="Nobody can join this frequency." />}
           {channel.mode === 'restricted' && (
             <>
               {channel.access.length === 0 && (
@@ -207,8 +242,8 @@ export function Radio() {
               />
             </>
           )}
-          <div className={styles.chipRow}>
-            {channel.mode === 'restricted' && (
+          {channel.mode === 'restricted' && (
+            <div className={styles.chipRow}>
               <button
                 type="button"
                 className={styles.chip}
@@ -217,48 +252,12 @@ export function Radio() {
               >
                 <Icon name="plus" size={13} /> Give access
               </button>
-            )}
-            <button
-              type="button"
-              className={styles.chip}
-              disabled={busy}
-              onClick={() =>
-                run(
-                  {
-                    action: 'set',
-                    frequency: channel.frequency,
-                    mode: channel.mode === 'blocked' ? 'restricted' : 'blocked',
-                    label: channel.label ?? '',
-                  },
-                  'Frequency updated',
-                )
-              }
-            >
-              <Icon name={channel.mode === 'blocked' ? 'unlock' : 'lock'} size={13} />{' '}
-              {channel.mode === 'blocked' ? 'Make restricted' : 'Block for everyone'}
-            </button>
-            <button
-              type="button"
-              className={styles.chip}
-              disabled={busy}
-              onClick={async () => {
-                if (
-                  await ctx.ask({
-                    title: `Open ${format(channel.frequency)} again?`,
-                    message: 'Everyone can join it and its access list is deleted.',
-                    confirmLabel: 'Open',
-                    danger: true,
-                  })
-                ) {
-                  run({ action: 'remove', frequency: channel.frequency }, `${format(channel.frequency)} is open`);
-                }
-              }}
-            >
-              <Icon name="trash" size={13} /> Open again
-            </button>
-          </div>
+            </div>
+          )}
         </Card>
-      ))}
-    </div>
-  );
+      ),
+    })),
+  ];
+
+  return <Orbit nodes={nodes} wing per={7} />;
 }

@@ -105,6 +105,7 @@ MPServerConfig.Permissions = {
                 { key = 'queue.manage', label = 'Manage the connection queue' },
                 { key = 'radio.manage', label = 'Block and restrict radio frequencies' },
                 { key = 'world.control', label = 'Change time and weather' },
+                { key = 'server.control', label = 'Restart the server, schedule hurricanes and manage scripts' },
             },
         },
     },

@@ -333,6 +333,24 @@ CREATE TABLE IF NOT EXISTS mp_player_notes (
     CONSTRAINT fk_mp_player_notes_account FOREIGN KEY (account_id) REFERENCES mp_accounts (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS mp_player_note_log (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    account_id INT UNSIGNED NOT NULL,
+    author_account INT UNSIGNED NULL,
+    author_name VARCHAR(64) NOT NULL,
+    note VARCHAR(500) NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_mp_player_note_log_account (account_id, id),
+    CONSTRAINT fk_mp_player_note_log_account FOREIGN KEY (account_id) REFERENCES mp_accounts (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO mp_player_note_log (account_id, author_name, note, created_at)
+SELECT n.account_id, n.author_name, LEFT(n.note, 500), n.updated_at FROM mp_player_notes n
+WHERE NOT EXISTS (SELECT 1 FROM mp_player_note_log l WHERE l.account_id = n.account_id);
+
+DELETE n FROM mp_player_notes n JOIN mp_player_note_log l ON l.account_id = n.account_id;
+
 CREATE TABLE IF NOT EXISTS mp_security_events (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),

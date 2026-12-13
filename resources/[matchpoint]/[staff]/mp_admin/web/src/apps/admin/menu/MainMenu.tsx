@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { playSound } from '../../../core/audio';
-import { Icon, type IconName } from '../../../components/Icon';
+import type { IconName } from '../../../components/Icon';
 import { api, useAdmin } from '../shared';
+import { Orbit, type OrbitNode } from './Orbit';
 import type { Prompt } from './PromptDialog';
-import styles from './menu.module.css';
 
 type Mode = 'noclip' | 'godmode' | 'superjump' | 'normal';
 interface Option {
@@ -25,23 +25,11 @@ const VEHICLE_SHORTCUTS: Record<string, string[]> = {
   heli: ['buzzard2', 'volatus'],
   boat: ['dinghy', 'toro2'],
 };
-const COLUMNS = 4;
 
-export function MainMenu({
-  initialMode,
-  prompt,
-  blocked,
-}: {
-  initialMode: Mode;
-  prompt: (value: Prompt) => void;
-  blocked: boolean;
-}) {
+export function MainMenu({ initialMode, prompt }: { initialMode: Mode; prompt: (value: Prompt) => void }) {
   const ctx = useAdmin();
-  const [row, setRow] = useState(0);
-  const [picked, setPicked] = useState<Record<string, number>>({});
   const [mode, setMode] = useState<Mode>(initialMode);
   const busy = useRef(false);
-  const list = useRef<HTMLUListElement>(null);
 
   const send = async (action: string, data: Record<string, unknown> = {}) => {
     if (busy.current) return;
@@ -188,18 +176,46 @@ export function MainMenu({
       ],
     },
     {
-      title: 'Heal',
+      title: 'Myself',
       options: [
         {
-          name: 'Myself',
+          name: 'Heal',
           label: 'Restores your health',
           icon: 'heart',
           permission: 'player.heal',
           run: () => tool('heal'),
         },
         {
-          name: 'Everyone',
-          label: 'Will heal & revive all players outside matches',
+          name: 'Revive',
+          label: 'Get back up instantly',
+          icon: 'refresh',
+          permission: 'player.revive',
+          run: () => tool('revive'),
+        },
+        {
+          name: 'Appearance',
+          label: 'Change your own look',
+          icon: 'shirt',
+          permission: 'player.appearance',
+          run: () => tool('appearance'),
+        },
+        {
+          name: 'My profile',
+          label: 'Jail, freeze or manage your own inventory for testing',
+          icon: 'user',
+          run: () => {
+            if (ctx.self) ctx.openPlayer(ctx.self);
+          },
+        },
+      ],
+    },
+    {
+      title: 'Heal Everyone',
+      single: true,
+      options: [
+        {
+          name: '',
+          label: 'Heal and revive all players outside matches',
           icon: 'users',
           permission: 'player.heal',
           run: () => send('healAll'),
@@ -286,7 +302,6 @@ export function MainMenu({
     },
   ];
 
-  const optionOf = (item: Item) => item.options[picked[item.title] ?? 0];
   const allowed = (option: Option) => !option.permission || ctx.can(option.permission);
   const runOption = (option: Option) => {
     if (!allowed(option)) {
@@ -297,90 +312,32 @@ export function MainMenu({
     playSound('select');
     option.run();
   };
-  const move = (step: number) => {
-    setRow((value) => (value + step + items.length) % items.length);
-    playSound('navigate');
-  };
 
-  useEffect(() => {
-    if (blocked) return undefined;
-    const onKey = (event: KeyboardEvent) => {
-      const item = items[row];
-      if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
-        move(event.key === 'ArrowRight' ? 1 : -1);
-      } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        if (item.single) {
-          move(step * COLUMNS);
-        } else {
-          setPicked((value) => ({
-            ...value,
-            [item.title]: ((value[item.title] ?? 0) + step + item.options.length) % item.options.length,
-          }));
-          playSound('navigate');
-        }
-      } else if (event.key === 'Enter') {
-        if (!event.repeat) runOption(optionOf(item));
-      } else return;
-      event.preventDefault();
+  const nodes: OrbitNode[] = items.map((item) => {
+    const first = item.options[0];
+    const flag = item.title === 'Player Mode' && mode !== 'normal' ? ('live' as const) : undefined;
+    if (item.single)
+      return {
+        key: item.title,
+        label: item.title,
+        icon: first.icon,
+        text: first.label,
+        locked: !allowed(first),
+        run: () => runOption(first),
+      };
+    return {
+      key: item.title,
+      label: item.title,
+      flag,
+      actions: item.options.map((option) => ({
+        name: option.name,
+        text: option.label,
+        icon: option.icon,
+        locked: !allowed(option),
+        run: () => runOption(option),
+      })),
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
   });
 
-  useEffect(() => {
-    list.current?.children[row]?.scrollIntoView({ block: 'nearest' });
-  }, [row]);
-
-  return (
-    <ul ref={list} className={styles.qGrid}>
-      {items.map((item, index) => {
-        const current = optionOf(item);
-        const on = item.title === 'Player Mode' && mode !== 'normal';
-        return (
-          <li
-            key={item.title}
-            className={`${styles.qCard} ${index === row ? styles.qCardOn : ''}`}
-            style={{ animationDelay: `${60 + index * 45}ms` }}
-            onMouseEnter={() => setRow(index)}
-          >
-            <div className={styles.qTop}>
-              <span className={styles.qIcon}>
-                <Icon name={current.icon} size={24} />
-              </span>
-              {on && <em className={styles.qBadge}>Active</em>}
-              <span className={styles.qNum}>{String(index + 1).padStart(2, '0')}</span>
-            </div>
-            <h3 className={styles.qTitle}>{item.title}</h3>
-            <p className={styles.qDesc}>{current.label}</p>
-            <div className={styles.qOpts}>
-              {item.options.map((option, i) => {
-                const picking = !item.single && option === current;
-                return (
-                  <button
-                    key={option.name || item.title}
-                    type="button"
-                    tabIndex={-1}
-                    className={`${styles.qOpt} ${picking ? styles.qOptOn : ''} ${item.single ? styles.qRun : ''} ${allowed(option) ? '' : styles.qLocked}`}
-                    onMouseEnter={() => {
-                      if (!item.single) setPicked((value) => ({ ...value, [item.title]: i }));
-                    }}
-                    onClick={() => {
-                      setRow(index);
-                      if (!item.single) setPicked((value) => ({ ...value, [item.title]: i }));
-                      runOption(option);
-                    }}
-                  >
-                    <Icon name={allowed(option) ? option.icon : 'lock'} size={16} />
-                    <span>{item.single ? 'Run' : option.name}</span>
-                    <Icon name="chevronRight" size={14} />
-                  </button>
-                );
-              })}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
+  return <Orbit nodes={nodes} open />;
 }

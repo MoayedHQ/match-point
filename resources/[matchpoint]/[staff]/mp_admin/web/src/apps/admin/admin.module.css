@@ -2054,7 +2054,7 @@ button.statCell:not(:disabled):hover {
 }
 .navGroup h3 {
   margin: 10px 10px 8px;
-  color: #f2d40c;
+  color: #e6192e;
   font-family: var(--f-cond);
   font-size: 11px;
   font-weight: 700;
@@ -2071,9 +2071,9 @@ button.statCell:not(:disabled):hover {
   text-transform: uppercase;
 }
 .navGlider {
-  border: 1px solid rgba(242, 212, 12, 0.42);
+  border: 1px solid rgba(230, 25, 46, 0.42);
   border-radius: 6px;
-  background: rgba(242, 212, 12, 0.08);
+  background: rgba(230, 25, 46, 0.08);
 }
 .navGlider::before {
   left: -1px;
@@ -2085,11 +2085,11 @@ button.statCell:not(:disabled):hover {
 }
 .navActive,
 .navActive:hover {
-  color: #f2d40c;
+  color: #e6192e;
 }
 .navCount {
   border-radius: 4px;
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 
@@ -2112,7 +2112,7 @@ button.statCell:not(:disabled):hover {
   border-radius: 6px;
 }
 .close:hover {
-  border: 1px solid rgba(242, 212, 12, 0.42);
+  border: 1px solid rgba(230, 25, 46, 0.42);
   background: transparent;
 }
 .main {
@@ -2136,7 +2136,7 @@ button.statCell:not(:disabled):hover {
   border-bottom: 1px solid rgba(236, 236, 236, 0.08);
 }
 .cardTitle {
-  color: #f2d40c;
+  color: #e6192e;
   font-family: var(--f-cond);
   font-size: 12px;
   font-weight: 700;
@@ -2144,7 +2144,7 @@ button.statCell:not(:disabled):hover {
   text-transform: uppercase;
 }
 .cardTitle svg {
-  color: #f2d40c;
+  color: #e6192e;
 }
 .cardBody {
   padding: 14px 18px 18px;
@@ -2157,8 +2157,8 @@ button.statCell:not(:disabled):hover {
 .toolIcon,
 .heroAvatar {
   border-radius: 6px;
-  background: rgba(242, 212, 12, 0.1);
-  color: #f2d40c;
+  background: rgba(230, 25, 46, 0.1);
+  color: #e6192e;
 }
 .statValue,
 .queueStats b,
@@ -2193,7 +2193,7 @@ button.statCell:not(:disabled):hover {
 }
 .badge_accent,
 .badge_warning {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 .badge_muted {
@@ -2214,9 +2214,9 @@ button.statCell:not(:disabled):hover {
 
 .idBadge {
   border-radius: 4px;
-  background: rgba(242, 212, 12, 0.1);
-  box-shadow: inset 0 0 0 1px rgba(242, 212, 12, 0.42);
-  color: #f2d40c;
+  background: rgba(230, 25, 46, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(230, 25, 46, 0.42);
+  color: #e6192e;
   font-family: var(--f-display);
   font-size: 14px;
   font-weight: 400;
@@ -2228,8 +2228,8 @@ button.statCell:not(:disabled):hover {
 }
 .miniRow:hover,
 .listRow:hover {
-  background: rgba(242, 212, 12, 0.05);
-  box-shadow: inset 3px 0 0 #f2d40c;
+  background: rgba(230, 25, 46, 0.05);
+  box-shadow: inset 3px 0 0 #e6192e;
 }
 .searchBox {
   height: 42px;
@@ -2238,8 +2238,8 @@ button.statCell:not(:disabled):hover {
   background: rgba(11, 11, 11, 0.7);
 }
 .searchBox:focus-within {
-  border-color: rgba(242, 212, 12, 0.42);
-  color: #f2d40c;
+  border-color: rgba(230, 25, 46, 0.42);
+  color: #e6192e;
 }
 
 .segmented {
@@ -2257,14 +2257,14 @@ button.statCell:not(:disabled):hover {
 }
 .segmentActive,
 .segmentActive:hover {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 
 .hero {
-  border-color: rgba(242, 212, 12, 0.3);
-  background: linear-gradient(90deg, rgba(242, 212, 12, 0.08), rgba(18, 18, 18, 0.92) 45%);
-  box-shadow: inset 3px 0 0 #f2d40c;
+  border-color: rgba(230, 25, 46, 0.3);
+  background: linear-gradient(90deg, rgba(230, 25, 46, 0.08), rgba(18, 18, 18, 0.92) 45%);
+  box-shadow: inset 3px 0 0 #e6192e;
 }
 .heroName {
   font-family: var(--f-display);
@@ -2287,9 +2287,9 @@ button.statCell:not(:disabled):hover {
 }
 .banner {
   border-radius: 6px;
-  border-color: rgba(242, 212, 12, 0.42);
-  background: rgba(242, 212, 12, 0.08);
-  color: #f2d40c;
+  border-color: rgba(230, 25, 46, 0.42);
+  background: rgba(230, 25, 46, 0.08);
+  color: #e6192e;
 }
 
 .tabs {
@@ -2305,9 +2305,9 @@ button.statCell:not(:disabled):hover {
   text-transform: uppercase;
 }
 .tabActive {
-  background: rgba(242, 212, 12, 0.05);
-  box-shadow: inset 0 -3px 0 #f2d40c;
-  color: #f2d40c;
+  background: rgba(230, 25, 46, 0.05);
+  box-shadow: inset 0 -3px 0 #e6192e;
+  color: #e6192e;
 }
 
 .chip {
@@ -2321,18 +2321,18 @@ button.statCell:not(:disabled):hover {
   text-transform: uppercase;
 }
 .chip:hover {
-  border-color: rgba(242, 212, 12, 0.42);
-  background: rgba(242, 212, 12, 0.06);
-  color: #f2d40c;
+  border-color: rgba(230, 25, 46, 0.42);
+  background: rgba(230, 25, 46, 0.06);
+  color: #e6192e;
 }
 .chipActive,
 .chipActive:hover {
   border-color: transparent;
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 .queueChipOn {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 
@@ -2349,14 +2349,14 @@ button.statCell:not(:disabled):hover {
   border-radius: 8px;
 }
 .tool:hover {
-  border-color: rgba(242, 212, 12, 0.42);
-  background: rgba(242, 212, 12, 0.06);
+  border-color: rgba(230, 25, 46, 0.42);
+  background: rgba(230, 25, 46, 0.06);
 }
 .toolActive,
 .toolActive:hover {
-  border-color: #f2d40c;
-  background: rgba(242, 212, 12, 0.1);
-  box-shadow: inset 3px 0 0 #f2d40c;
+  border-color: #e6192e;
+  background: rgba(230, 25, 46, 0.1);
+  box-shadow: inset 3px 0 0 #e6192e;
 }
 .toolLabel {
   font-family: var(--f-cond);
@@ -2370,27 +2370,27 @@ button.statCell:not(:disabled):hover {
   border-radius: 6px;
   border-color: rgba(236, 236, 236, 0.14);
   background: #151514;
-  box-shadow: inset 3px 0 0 #f2d40c;
+  box-shadow: inset 3px 0 0 #e6192e;
 }
 .toast_error {
   box-shadow: inset 3px 0 0 #d9614a;
 }
 
 .statCellOn {
-  background: rgba(242, 212, 12, 0.08);
-  box-shadow: inset 0 -3px 0 #f2d40c;
+  background: rgba(230, 25, 46, 0.08);
+  box-shadow: inset 0 -3px 0 #e6192e;
 }
 .reportDetail {
   border-radius: 8px;
-  border-left-color: #f2d40c;
+  border-left-color: #e6192e;
 }
 .chatTarget {
-  background: rgba(242, 212, 12, 0.08);
-  box-shadow: inset 3px 0 0 #f2d40c;
+  background: rgba(230, 25, 46, 0.08);
+  box-shadow: inset 3px 0 0 #e6192e;
 }
 .killShot,
 .killOther {
-  stroke: #f2d40c;
+  stroke: #e6192e;
 }
 
 .namePreview {
@@ -2402,18 +2402,18 @@ button.statCell:not(:disabled):hover {
   border-radius: 4px;
 }
 .swatchOn {
-  outline-color: #f2d40c;
+  outline-color: #e6192e;
 }
 .emojiCell {
   border-radius: 4px;
   border-color: rgba(236, 236, 236, 0.1);
 }
 .emojiCell:hover {
-  border-color: rgba(242, 212, 12, 0.42);
-  background: rgba(242, 212, 12, 0.08);
+  border-color: rgba(230, 25, 46, 0.42);
+  background: rgba(230, 25, 46, 0.08);
 }
 .wipe i:nth-child(1) {
-  background: #f2d40c;
+  background: #e6192e;
 }
 
 .liveCard,
@@ -2434,7 +2434,7 @@ button.statCell:not(:disabled):hover {
 .hero {
   border-color: transparent;
   box-shadow: none;
-  background: linear-gradient(120deg, rgba(242, 212, 12, 0.14), rgba(24, 24, 24, 0.92) 50%);
+  background: linear-gradient(120deg, rgba(230, 25, 46, 0.14), rgba(24, 24, 24, 0.92) 50%);
 }
 .heroAvatar,
 .statIcon,
@@ -2450,7 +2450,7 @@ button.statCell:not(:disabled):hover {
 .navGlider {
   border: 0;
   border-radius: 12px;
-  background: #f2d40c;
+  background: #e6192e;
 }
 .navGlider::before {
   display: none;
@@ -2467,7 +2467,7 @@ button.statCell:not(:disabled):hover {
 }
 .navActive .navCount {
   background: #101010;
-  color: #f2d40c;
+  color: #e6192e;
 }
 .close {
   border-radius: 12px;
@@ -2501,13 +2501,13 @@ button.statCell:not(:disabled):hover {
 }
 .tool:hover {
   border-color: transparent;
-  background: rgba(242, 212, 12, 0.08);
+  background: rgba(230, 25, 46, 0.08);
 }
 .toolActive,
 .toolActive:hover {
   border-color: transparent;
-  background: rgba(242, 212, 12, 0.14);
-  box-shadow: inset 0 0 0 1px rgba(242, 212, 12, 0.5);
+  background: rgba(230, 25, 46, 0.14);
+  box-shadow: inset 0 0 0 1px rgba(230, 25, 46, 0.5);
 }
 .toast {
   border-radius: 12px;
@@ -2531,12 +2531,11 @@ button.statCell:not(:disabled):hover {
 .miniRow:hover,
 .listRow:hover {
   box-shadow: none;
-  background: rgba(242, 212, 12, 0.07);
+  background: rgba(230, 25, 46, 0.07);
 }
 .sidebar {
   background: rgba(11, 11, 11, 0.6);
 }
-
 
 .main.main.main .page {
   gap: 10px;
@@ -2569,8 +2568,8 @@ button.statCell:not(:disabled):hover {
   box-sizing: content-box;
   padding: 6px;
   border-radius: 8px;
-  background: rgba(242, 212, 12, 0.12);
-  color: #f2d40c;
+  background: rgba(230, 25, 46, 0.12);
+  color: #e6192e;
 }
 .main.main.main .cardBody {
   padding: 12px 14px 14px;
@@ -2585,9 +2584,9 @@ button.statCell:not(:disabled):hover {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(242, 212, 12, 0.3);
+  border: 1px solid rgba(230, 25, 46, 0.3);
   border-radius: 16px;
-  background: linear-gradient(180deg, rgba(242, 212, 12, 0.08), rgba(16, 16, 16, 0.72));
+  background: linear-gradient(180deg, rgba(230, 25, 46, 0.08), rgba(16, 16, 16, 0.72));
 }
 .main.main.main .stats {
   display: grid;
@@ -2620,12 +2619,12 @@ button.statCell:not(:disabled):hover {
   left: 16px;
   height: 2px;
   border-radius: 0 0 2px 2px;
-  background: #f2d40c;
+  background: #e6192e;
   transform: scaleX(0);
   transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .main.main.main .stat:hover {
-  border-color: rgba(242, 212, 12, 0.42);
+  border-color: rgba(230, 25, 46, 0.42);
   transform: translateY(-2px);
 }
 .main.main.main .stat:hover::before {
@@ -2639,8 +2638,8 @@ button.statCell:not(:disabled):hover {
   width: 46px;
   height: 46px;
   border-radius: 13px;
-  background: rgba(242, 212, 12, 0.12);
-  color: #f2d40c;
+  background: rgba(230, 25, 46, 0.12);
+  color: #e6192e;
 }
 .main.main.main .stat_danger .statIcon {
   background: rgba(217, 97, 74, 0.16);
@@ -2676,8 +2675,8 @@ button.statCell:not(:disabled):hover {
     background-color 0.15s ease;
 }
 .main.main.main .miniRow:hover {
-  border-color: rgba(242, 212, 12, 0.42);
-  background: rgba(242, 212, 12, 0.08);
+  border-color: rgba(230, 25, 46, 0.42);
+  background: rgba(230, 25, 46, 0.08);
 }
 
 .main.main.main .searchBox {
@@ -2687,7 +2686,7 @@ button.statCell:not(:disabled):hover {
   background: rgba(20, 20, 20, 0.7);
 }
 .main.main.main .searchBox:focus-within {
-  border-color: #f2d40c;
+  border-color: #e6192e;
 }
 .main.main.main .gridList {
   display: grid;
@@ -2712,8 +2711,8 @@ button.statCell:not(:disabled):hover {
     transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .main.main.main .gridList .listRow:hover {
-  border-color: rgba(242, 212, 12, 0.42);
-  background: linear-gradient(180deg, rgba(242, 212, 12, 0.08), rgba(16, 16, 16, 0.72));
+  border-color: rgba(230, 25, 46, 0.42);
+  background: linear-gradient(180deg, rgba(230, 25, 46, 0.08), rgba(16, 16, 16, 0.72));
   transform: translateY(-2px);
 }
 .main.main.main .gridList .idBadge {
@@ -2735,7 +2734,7 @@ button.statCell:not(:disabled):hover {
     color 0.2s ease;
 }
 .main.main.main .gridList .listRow:hover .idBadge {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 .main.main.main .gridList .listTitle strong {
@@ -2753,9 +2752,9 @@ button.statCell:not(:disabled):hover {
   align-items: center;
   gap: 16px;
   padding: 16px;
-  border: 1px solid rgba(242, 212, 12, 0.3);
+  border: 1px solid rgba(230, 25, 46, 0.3);
   border-radius: 18px;
-  background: linear-gradient(120deg, rgba(242, 212, 12, 0.1), rgba(16, 16, 16, 0.72) 46%);
+  background: linear-gradient(120deg, rgba(230, 25, 46, 0.1), rgba(16, 16, 16, 0.72) 46%);
 }
 .main.main.main .heroAvatar {
   display: inline-flex;
@@ -2765,7 +2764,7 @@ button.statCell:not(:disabled):hover {
   height: 76px;
   border: 0;
   border-radius: 20px;
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
   font-family: var(--f-display);
   font-size: 40px;
@@ -2825,7 +2824,7 @@ button.statCell:not(:disabled):hover {
 }
 .main.main.main .tabActive,
 .main.main.main .tabActive:hover {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
   box-shadow: none;
 }
@@ -2862,7 +2861,7 @@ button.statCell:not(:disabled):hover {
   font-weight: 400;
   letter-spacing: 0.03em;
   line-height: 1;
-  -webkit-text-stroke: 1.5px #f2d40c;
+  -webkit-text-stroke: 1.5px #e6192e;
 }
 .main.main.main .clock span {
   color: rgba(236, 236, 236, 0.5);
@@ -2896,7 +2895,7 @@ button.statCell:not(:disabled):hover {
     background-color 0.2s ease;
 }
 .main.main.main .weatherGrid .tool:hover:not(:disabled) {
-  border-color: rgba(242, 212, 12, 0.42);
+  border-color: rgba(230, 25, 46, 0.42);
   transform: translateY(-2px);
 }
 .main.main.main .weatherGrid .toolIcon {
@@ -2908,7 +2907,7 @@ button.statCell:not(:disabled):hover {
   margin-bottom: auto;
   border-radius: 11px;
   background: rgba(236, 236, 236, 0.06);
-  color: #f2d40c;
+  color: #e6192e;
 }
 .main.main.main .weatherGrid .toolLabel {
   margin-top: 10px;
@@ -2928,8 +2927,8 @@ button.statCell:not(:disabled):hover {
 }
 .main.main.main .weatherGrid .toolActive,
 .main.main.main .weatherGrid .toolActive:hover {
-  border-color: #f2d40c;
-  background: #f2d40c;
+  border-color: #e6192e;
+  background: #e6192e;
   color: #101010;
   opacity: 1;
 }
@@ -2967,7 +2966,7 @@ button.statCell:not(:disabled):hover {
   margin: 0 26px;
   padding: 0 14px;
   border-radius: 8px;
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
   font-family: var(--f-cond);
   font-size: 13px;
@@ -2996,4 +2995,904 @@ button.statCell:not(:disabled):hover {
 }
 .main.main.main .chip {
   border-radius: 9px;
+}
+
+.main.main.main.main .page {
+  gap: 26px;
+}
+.main.main.main.main .card {
+  position: relative;
+  overflow: visible;
+  border: 0;
+  border-top: 1px solid rgba(236, 236, 236, 0.14);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.main.main.main.main .card::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #e6192e;
+}
+.main.main.main.main .cardHead {
+  min-height: 50px;
+  padding: 0 0 0 16px;
+  border-bottom: 0;
+}
+.main.main.main.main .cardTitle {
+  font-size: 22px;
+}
+.main.main.main.main .cardTitle svg {
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .cardBody {
+  padding: 2px 0 0 16px;
+}
+.main.main.main.main :global(.btn) {
+  border-radius: 999px;
+}
+.main.main.main.main input:not([type]),
+.main.main.main.main input[type='text'],
+.main.main.main.main input[type='number'],
+.main.main.main.main input[type='search'],
+.main.main.main.main select {
+  padding-left: 2px;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.18);
+  border-radius: 0;
+  background-color: transparent;
+  box-shadow: none;
+}
+.main.main.main.main input:not([type]):focus,
+.main.main.main.main input[type='text']:focus,
+.main.main.main.main input[type='number']:focus,
+.main.main.main.main input[type='search']:focus,
+.main.main.main.main select:focus {
+  border-bottom-color: #e6192e;
+}
+.main.main.main.main textarea {
+  border: 1px solid rgba(236, 236, 236, 0.16);
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .chip {
+  border-radius: 999px;
+}
+
+.main.main.main.main .overviewTop {
+  grid-template-columns: 250px minmax(0, 1fr);
+  gap: 0 30px;
+}
+.main.main.main.main .liveCard {
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .stats {
+  gap: 26px 0;
+}
+.main.main.main.main .stat {
+  min-height: 86px;
+  padding: 2px 22px;
+  overflow: visible;
+  border: 0;
+  border-left: 1px solid rgba(236, 236, 236, 0.12);
+  border-radius: 0;
+  background: none;
+  transform: none;
+}
+.main.main.main.main .stat::before {
+  top: 0;
+  right: auto;
+  left: -3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(236, 236, 236, 0.45);
+  transform: none;
+  transition:
+    background-color 0.2s ease,
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.main.main.main.main .stat:hover {
+  border-left-color: rgba(230, 25, 46, 0.55);
+}
+.main.main.main.main .stat:hover::before {
+  background: #e6192e;
+  transform: scale(1.8);
+}
+.main.main.main.main .statIcon {
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .statValue {
+  font-size: 42px;
+}
+.main.main.main.main .miniRow {
+  min-height: 44px;
+  margin-bottom: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.07);
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .miniRow:hover {
+  border-bottom-color: rgba(230, 25, 46, 0.5);
+  background: none;
+}
+.main.main.main.main .searchBox {
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.18);
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .searchBox input {
+  border-bottom: 0;
+}
+.main.main.main.main .gridList {
+  gap: 22px 0;
+}
+.main.main.main.main .gridList .listRow {
+  min-height: 62px;
+  padding: 2px 20px;
+  overflow: visible;
+  border: 0;
+  border-left: 1px solid rgba(236, 236, 236, 0.12);
+  border-radius: 0;
+  background: none;
+  transform: none;
+}
+.main.main.main.main .gridList .listRow:hover {
+  border-left-color: #e6192e;
+  background: none;
+}
+.main.main.main.main .gridList .idBadge {
+  justify-content: flex-start;
+  min-width: 52px;
+  height: auto;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: transparent;
+  font-family: var(--f-display);
+  font-size: 30px;
+  -webkit-text-stroke: 1px rgba(236, 236, 236, 0.3);
+}
+.main.main.main.main .gridList .listRow:hover .idBadge {
+  background: none;
+  color: transparent;
+  -webkit-text-stroke-color: #e6192e;
+}
+
+.main.main.main.main .hero {
+  padding: 0 0 22px;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.14);
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .heroAvatar {
+  justify-content: flex-start;
+  width: auto;
+  height: auto;
+  border-radius: 0;
+  background: none;
+  color: #e6192e;
+  font-size: 72px;
+  line-height: 1;
+}
+.main.main.main.main .heroName {
+  font-size: 46px;
+}
+.main.main.main.main .heroFacts {
+  gap: 0;
+}
+.main.main.main.main .heroFacts > div {
+  min-width: 118px;
+  padding: 2px 18px;
+  border: 0;
+  border-left: 1px solid rgba(236, 236, 236, 0.12);
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .tabs {
+  gap: 30px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.12);
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .tab {
+  position: relative;
+  height: 42px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  color: rgba(236, 236, 236, 0.42);
+}
+.main.main.main.main .tab:hover {
+  background: none;
+  color: #fff;
+}
+.main.main.main.main .tabActive,
+.main.main.main.main .tabActive:hover {
+  background: none;
+  color: #fff;
+}
+.main.main.main.main .tab::after,
+.main.main.main.main .tabActive::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  display: block;
+  height: 2px;
+  background: #e6192e;
+  transform: scaleX(0);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.main.main.main.main .tabActive::after {
+  transform: scaleX(1);
+}
+.main.main.main.main .actionGrid {
+  gap: 26px 30px;
+}
+
+.main.main.main.main .clock b {
+  font-size: 84px;
+}
+.main.main.main.main .weatherGrid {
+  gap: 22px 0;
+}
+.main.main.main.main .weatherGrid .tool {
+  min-height: 92px;
+  padding: 0 18px;
+  overflow: visible;
+  border: 0;
+  border-left: 1px solid rgba(236, 236, 236, 0.12);
+  border-radius: 0;
+  background: none;
+  transform: none;
+}
+.main.main.main.main .weatherGrid .tool::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -3px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(236, 236, 236, 0.45);
+  transition:
+    background-color 0.2s ease,
+    transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.main.main.main.main .weatherGrid .tool:hover:not(:disabled) {
+  border-left-color: rgba(230, 25, 46, 0.55);
+  transform: none;
+}
+.main.main.main.main .weatherGrid .toolIcon {
+  justify-content: flex-start;
+  width: auto;
+  height: 26px;
+  border-radius: 0;
+  background: none;
+  color: rgba(236, 236, 236, 0.55);
+}
+.main.main.main.main .weatherGrid .toolLabel {
+  font-size: 20px;
+}
+.main.main.main.main .weatherGrid .toolActive,
+.main.main.main.main .weatherGrid .toolActive:hover {
+  border-left-color: #e6192e;
+  background: none;
+  color: #fff;
+}
+.main.main.main.main .weatherGrid .toolActive::before {
+  background: #e6192e;
+  transform: scale(1.8);
+}
+.main.main.main.main .weatherGrid .toolActive .toolIcon {
+  background: none;
+  color: #e6192e;
+}
+.main.main.main.main .weatherGrid .toolActive .toolLabel {
+  color: #fff;
+}
+.main.main.main.main .weatherGrid .toolActive .toolDesc {
+  color: #e6192e;
+}
+
+.main.main.main.main .matchScore {
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.1);
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .matchScore > span {
+  border-radius: 999px;
+}
+.main.main.main.main .matchTeams {
+  gap: 0;
+}
+.main.main.main.main .matchTeams > div {
+  padding: 0 20px;
+  border: 0;
+  border-left: 1px solid rgba(236, 236, 236, 0.12);
+  border-radius: 0;
+  background: none;
+}
+
+.main.main.main.main .gridList .idBadge,
+.main.main.main.main .weatherGrid .tool,
+.main.main.main.main .weatherGrid .toolActive {
+  outline: 0;
+  box-shadow: none;
+}
+.main.main.main.main .gridList .idBadge {
+  border: 0;
+}
+.main.main.main.main .list,
+.main.main.main.main .queueStats,
+.main.main.main.main .statGrid,
+.main.main.main.main .reportDetail,
+.main.main.main.main .chatLog {
+  border-color: transparent;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.main.main.main.main .list:not(.gridList) {
+  border-top: 1px solid rgba(236, 236, 236, 0.14);
+}
+.main.main.main.main .list:not(.gridList) .listRow {
+  padding-right: 0;
+  padding-left: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.07);
+  border-radius: 0;
+  background: none;
+  transition: border-color 0.2s ease;
+}
+.main.main.main.main .list:not(.gridList) .listRow:hover {
+  border-bottom-color: rgba(230, 25, 46, 0.5);
+  background: none;
+}
+.main.main.main.main .segmented {
+  gap: 30px;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.12);
+  border-radius: 0;
+  background: none;
+}
+.main.main.main.main .segment {
+  position: relative;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: rgba(236, 236, 236, 0.42);
+}
+.main.main.main.main .segment:hover {
+  background: none;
+  color: #fff;
+}
+.main.main.main.main .segment::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: #e6192e;
+  transform: scaleX(0);
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.main.main.main.main .segmentActive,
+.main.main.main.main .segmentActive:hover {
+  background: none;
+  color: #fff;
+}
+.main.main.main.main .segmentActive::after {
+  transform: scaleX(1);
+}
+.main.main.main.main .queueStats div {
+  border: 0;
+  border-left: 1px solid rgba(236, 236, 236, 0.12);
+  border-radius: 0;
+  background: none;
+}
+
+.pScene {
+  --cx: calc(50% - 85px);
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .frame {
+  overflow: visible;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .main {
+  position: static;
+  margin-left: calc(var(--cx) + 250px);
+  padding: 0 14px 0 0;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .page {
+  position: static;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .page > * {
+  animation: none;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .back {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .hero {
+  position: absolute;
+  top: 54px;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  width: calc(var(--cx) - 250px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroAvatar {
+  width: auto;
+  height: auto;
+  font-size: 72px;
+  line-height: 0.9;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroMain {
+  min-width: 0;
+  max-width: 100%;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroName {
+  flex-wrap: wrap;
+  font-size: 40px;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroTags {
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 14px;
+  width: 100%;
+  margin: 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid rgba(236, 236, 236, 0.1);
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts > div {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts strong {
+  display: block;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .tabs {
+  flex-wrap: wrap;
+  gap: 4px 20px;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .actionGrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .actionGrid > * {
+  grid-column: auto;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .hero,
+.pScene.pScene.pScene.pScene.pScene.pScene .back,
+.pScene.pScene.pScene.pScene.pScene.pScene .tabs {
+  text-shadow: 0 1px 10px #000;
+}
+
+.pScene.pScene.pScene.pScene.pScene.pScene .hero {
+  top: 48px;
+  gap: 18px;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroAvatar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 104px;
+  height: 104px;
+  border: 2px solid #e6192e;
+  border-radius: 50%;
+  background: rgba(10, 10, 10, 0.7);
+  box-shadow: 0 0 34px rgba(230, 25, 46, 0.22);
+  color: #e6192e;
+  font-size: 52px;
+  line-height: 1;
+  overflow: hidden;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  border-top: 1px solid rgba(236, 236, 236, 0.16);
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid rgba(236, 236, 236, 0.1);
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts > div > span {
+  flex: none;
+  margin: 0;
+  color: rgba(236, 236, 236, 0.62);
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts strong {
+  color: #fff;
+  font-size: 15px;
+  text-align: right;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding-bottom: 6px;
+  background: linear-gradient(180deg, rgba(4, 4, 4, 0.94) 70%, rgba(4, 4, 4, 0));
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .tab {
+  color: rgba(236, 236, 236, 0.66);
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .tabActive {
+  color: #fff;
+}
+
+.pScene.pScene.pScene.pScene.pScene.pScene .main {
+  padding: 0 14px 0 8px;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .tabs {
+  position: static;
+  padding-bottom: 0;
+  background: none;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts > div {
+  flex-direction: row;
+  align-items: center;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts > div > span {
+  display: inline;
+}
+.pScene.pScene.pScene.pScene.pScene.pScene .heroFacts strong {
+  display: inline;
+}
+
+.pSide.pSide.pSide.pSide.pSide.pSide .main {
+  padding: 0;
+  overflow: visible;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .page > * {
+  animation: none;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroAvatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  overflow: hidden;
+  border: 1px solid rgba(230, 25, 46, 0.7);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04);
+  color: #e6192e;
+  font-size: 30px;
+  line-height: 1;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroMain {
+  min-width: 0;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroName {
+  flex-wrap: wrap;
+  font-size: 28px;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroTags {
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroFacts {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroFacts > div {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroFacts > div > span {
+  display: inline;
+  flex: none;
+  margin: 0;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroFacts strong {
+  display: inline;
+  overflow: hidden;
+  color: #fff;
+  font-size: 13.5px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .tabs {
+  flex-wrap: wrap;
+  gap: 2px 16px;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .actionGrid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .actionGrid > * {
+  grid-column: auto;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroFacts {
+  grid-template-columns: minmax(0, 1fr);
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .heroFacts strong {
+  min-width: 0;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .tabs {
+  gap: 4px 14px;
+  padding-bottom: 6px;
+}
+.pSide.pSide.pSide.pSide.pSide.pSide .tabs button {
+  padding: 6px 0;
+}
+
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide,
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide * {
+  font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .page {
+  gap: 14px;
+  padding: 4px 6px 18px 2px;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .back {
+  align-self: flex-start;
+  height: 28px;
+  padding: 0 10px 0 6px;
+  border: 1px solid #302c30;
+  border-radius: 8px;
+  background: #181719;
+  color: #b3b0b4;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .back:hover {
+  border-color: #e6192e;
+  color: #fff;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .hero {
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #262326;
+  border-radius: 12px;
+  background: #161517;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .heroAvatar {
+  width: 62px;
+  height: 62px;
+  border: 2px solid #e6192e;
+  border-radius: 13px;
+  background: #1e1c1f;
+  color: #f5f5f5;
+  font-size: 26px;
+  font-weight: 800;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .heroName {
+  gap: 8px;
+  color: #f5f5f5;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .heroTags {
+  gap: 6px;
+  margin-top: 7px;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .heroFacts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  border: 0;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .heroFacts > div {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
+  padding: 9px 12px;
+  border: 1px solid #262326;
+  border-radius: 9px;
+  background: #121113;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .heroFacts > div > span {
+  color: #b3b0b4;
+  font-size: 11px;
+  font-weight: 500;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .heroFacts strong {
+  max-width: 100%;
+  color: #f5f5f5;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .tabs {
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 0 10px;
+  border-bottom: 1px solid #262326;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .tabs button {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  color: #b3b0b4;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .tabs button:hover {
+  background: #1e1c1f;
+  color: #f5f5f5;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .tabs .tabActive,
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .tabs .tabActive:hover {
+  background: #e6192e;
+  color: #fff;
+  font-weight: 700;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .tabs button::after {
+  display: none;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .actionGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .actionGrid > .wide {
+  grid-column: 1 / -1;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .card {
+  padding: 14px 16px 16px;
+  border: 1px solid #262326;
+  border-radius: 12px;
+  background: #161517;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .card::before {
+  display: none;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .cardHead {
+  min-height: 0;
+  padding: 0 0 12px;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .cardTitle {
+  gap: 8px;
+  color: #f5f5f5;
+  font-size: 15px;
+  font-weight: 800;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .cardTitle svg {
+  color: #ff3548;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .cardBody {
+  padding: 0;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .buttons {
+  gap: 8px;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide :global(.btn) {
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #302c30;
+  border-radius: 9px;
+  background: #1e1c1f;
+  color: #f5f5f5;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide .buttons :global(.btn) {
+  flex: 1 1 130px;
+  justify-content: flex-start;
+  max-width: 220px;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide :global(.btn):hover:not(:disabled) {
+  border-color: #e6192e;
+  background: rgba(230, 25, 46, 0.16);
+  color: #fff;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide :global(.btn-primary),
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide :global(.btn-primary):hover:not(:disabled) {
+  border-color: #e6192e;
+  background: #e6192e;
+  color: #fff;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide :global(.btn-danger) {
+  border-color: #8c0d1b;
+  background: rgba(230, 25, 46, 0.1);
+  color: #ff5c6b;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide :global(.btn-sm) {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide input:not([type]),
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide input[type='text'],
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide input[type='number'],
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide input[type='search'],
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide select {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid #302c30;
+  border-radius: 9px;
+  background-color: #121113;
+  color: #f5f5f5;
+  font-size: 13px;
+}
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide input:focus,
+.pWide.pWide.pWide.pWide.pWide.pWide.pWide select:focus {
+  border-color: #e6192e;
 }

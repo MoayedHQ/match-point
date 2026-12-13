@@ -45,6 +45,10 @@ end
 
 local handlers = {}
 
+local CLOSING_ACTIONS = { teleport = true, teleportBack = true, vehicleSpawn = true, vehicleBoost = true }
+local CLOSING_MODES = { noclip = true, superjump = true }
+local CLOSING_TOOLS = { noclip = true, waypoint = true, revive = true }
+
 function handlers.focus(data)
     if isOpen then
         ui:SetFocus('admin', { cursor = data.input == true, keepInput = data.input ~= true })
@@ -71,7 +75,11 @@ function handlers.menu(data)
         end
         request.model, request.kind = model, kind
     end
-    return { MP.callback.await('mp_admin:menu', request) }
+    local ok, result = MP.callback.await('mp_admin:menu', request)
+    if ok and (CLOSING_ACTIONS[data.action] or (data.action == 'mode' and CLOSING_MODES[data.mode])) then
+        close()
+    end
+    return { ok, result }
 end
 
 function handlers.players()
@@ -94,6 +102,18 @@ function handlers.audit(data)
     return { MP.callback.await('mp_admin:audit', data.filters) }
 end
 
+function handlers.map()
+    return { MP.callback.await('mp_admin:map') }
+end
+
+function handlers.notes(data)
+    return { MP.callback.await('mp_admin:notes', data) }
+end
+
+function handlers.bulk(data)
+    return { MP.callback.await('mp_admin:bulk', data) }
+end
+
 function handlers.dashboard()
     return { MP.callback.await('mp_admin:dashboard') }
 end
@@ -103,7 +123,14 @@ function handlers.punishments(data)
 end
 
 function handlers.tool(data)
-    return { MP.callback.await('mp_admin:tool', { name = data.name }) }
+    if data.name == 'appearance' then
+        close()
+    end
+    local ok, result = MP.callback.await('mp_admin:tool', { name = data.name })
+    if ok and CLOSING_TOOLS[data.name] then
+        close()
+    end
+    return { ok, result }
 end
 
 function handlers.world()
@@ -196,8 +223,16 @@ for action, callback in pairs({
     rankSave = 'rankSave',
     rankDelete = 'rankDelete',
     rankAssign = 'rankAssign',
+    server = 'server',
+    serverSchedule = 'serverSchedule',
+    serverStorm = 'serverStorm',
+    resources = 'resources',
+    resource = 'resource',
 }) do
     handlers[action] = function(data)
+        if next(data) == nil then
+            return { MP.callback.await('mp_admin:' .. callback) }
+        end
         return { MP.callback.await('mp_admin:' .. callback, data) }
     end
 end
@@ -208,6 +243,16 @@ function handlers.close()
 end
 
 handlers.escape = handlers.close
+
+local NOTIFY_KINDS = { info = true, success = true, error = true, warning = true }
+
+function handlers.notify(data)
+    if type(data.message) ~= 'string' or data.message == '' or GetResourceState('mp_notify') ~= 'started' then
+        return { false }
+    end
+    MP.notify(data.message:sub(1, 300), NOTIFY_KINDS[data.type] and data.type or 'info')
+    return { true }
+end
 
 local function registerApp()
     ui:Register('admin', function(action, data)
@@ -676,6 +721,7 @@ RegisterNetEvent('mp_admin:waypoint', function()
 end)
 
 local stormToken = 0
+local STORM_DELAY = 3000
 
 RegisterNetEvent('mp_admin:storm', function(data)
     stormToken = stormToken + 1
@@ -684,7 +730,16 @@ RegisterNetEvent('mp_admin:storm', function(data)
         ui:Close('storm')
         return
     end
-    ui:Open('storm', data, { focus = false })
+    local seconds = data.seconds
+    if isOpen then
+        close()
+        Wait(STORM_DELAY)
+        if stormToken ~= id then
+            return
+        end
+        seconds = math.max(1, seconds - STORM_DELAY // 1000)
+    end
+    ui:Open('storm', { seconds = seconds, action = data.action }, { focus = false })
     SetTimeout((data.seconds + 90) * 1000, function()
         if stormToken == id then
             ui:Close('storm')

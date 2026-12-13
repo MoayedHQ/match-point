@@ -38,7 +38,7 @@
   --radius: 0;
   --radius-lg: 0;
 
-  --font: 'Barlow Semi Condensed', 'Bahnschrift', 'Segoe UI', sans-serif;
+  --font: 'Barlow Semi Condensed', 'Cairo', 'Bahnschrift', 'Segoe UI', sans-serif;
   --mono: 'Cascadia Mono', 'Consolas', monospace;
 
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -370,10 +370,10 @@ select.input option {
 }
 
 :root {
-  --lf-gold: #f2d40c;
+  --lf-gold: #e6192e;
   --lf-gold-hi: #ffe236;
-  --lf-gold-soft: rgba(242, 212, 12, 0.1);
-  --lf-gold-line: rgba(242, 212, 12, 0.42);
+  --lf-gold-soft: rgba(230, 25, 46, 0.1);
+  --lf-gold-line: rgba(230, 25, 46, 0.42);
   --lf-base: #101010;
   --lf-panel: rgba(18, 18, 18, 0.92);
   --lf-tile: rgba(236, 236, 236, 0.035);
@@ -391,7 +391,7 @@ select.input option {
   --font: var(--f-text);
   --accent: var(--lf-gold);
   --accent-hover: var(--lf-gold-hi);
-  --accent-rgb: 242, 212, 12;
+  --accent-rgb: 230, 25, 46;
   --accent-soft: var(--lf-gold-soft);
   --accent-contrast: #101010;
   --glass-border: var(--lf-line-2);
@@ -401,11 +401,11 @@ select.input option {
 }
 
 * {
-  scrollbar-color: rgba(242, 212, 12, 0.35) transparent;
+  scrollbar-color: rgba(230, 25, 46, 0.35) transparent;
 }
 *::-webkit-scrollbar-thumb {
   border-radius: 0;
-  background: rgba(242, 212, 12, 0.35);
+  background: rgba(230, 25, 46, 0.35);
 }
 
 .btn {

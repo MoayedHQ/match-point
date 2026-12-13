@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { playSound } from '../../core/audio';
+import { BrandMark } from '../../components/BrandMark';
 import styles from './storm.module.css';
 
 interface Storm {
@@ -9,7 +9,6 @@ interface Storm {
 
 const INTRO_SECONDS = 8;
 const FINAL_SECONDS = 10;
-const ALARMS = new Set([300, 60, 30]);
 const TAU = Math.PI * 2;
 
 function spiralArm(offset: number) {
@@ -68,40 +67,54 @@ export function StormApp({ payload }: { payload: unknown }) {
         : 'docked';
 
   useEffect(() => {
-    playSound('error');
     const timer = window.setInterval(() => {
       const next = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
-      setLeft((value) => {
-        if (next !== value && (ALARMS.has(next) || (next > 0 && next <= FINAL_SECONDS))) playSound('error');
-        return next;
-      });
+      setLeft(next);
     }, 250);
     return () => window.clearInterval(timer);
   }, [endsAt]);
 
+  const progress = { transform: `scaleX(${left / total})` };
+
   if (stage === 'docked') {
     return (
       <div className={styles.dock} role="status">
-        <Hurricane className={styles.dockArt} />
+        <span className={styles.dockMark}>
+          <Hurricane className={styles.dockArt} />
+        </span>
         <div>
           <strong>Hurricane warning</strong>
           <span>{label}</span>
         </div>
         <b>{clock(left)}</b>
-        <i style={{ transform: `scaleX(${left / total})` }} />
+        <i style={progress} />
       </div>
     );
   }
 
   return (
     <div className={`${styles.root} ${stage === 'final' ? styles.final : ''}`} role="alert">
-      <Hurricane className={styles.art} />
-      <div className={styles.stage}>
-        <p>Severe weather alert</p>
-        <h1>Hurricane warning</h1>
-        <span>A hurricane is about to hit the city. Finish up and take shelter.</span>
-        <em>{left > 0 ? label : 'The storm has arrived'}</em>
-        <b key={stage === 'final' ? left : 'clock'}>{stage === 'final' ? left : clock(left)}</b>
+      <div className={styles.card}>
+        <div className={styles.band}>
+          <BrandMark className={styles.logo} />
+          <p>Severe weather alert</p>
+        </div>
+        <div className={styles.body}>
+          <Hurricane className={styles.art} />
+          <div className={styles.text}>
+            <h1>
+              Hurricane <span>warning</span>
+            </h1>
+            <p>A hurricane is about to hit the city. Finish up and take shelter.</p>
+          </div>
+          <div className={styles.count}>
+            <em>{left > 0 ? label : 'The storm has arrived'}</em>
+            <b key={stage === 'final' ? left : 'clock'}>{stage === 'final' ? left : clock(left)}</b>
+          </div>
+        </div>
+        <div className={styles.bar}>
+          <i style={progress} />
+        </div>
       </div>
     </div>
   );

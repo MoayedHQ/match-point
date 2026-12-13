@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { Spinner } from '../../../components/Controls';
-import { api, Badge, Empty, fmtAgo, prettyDetails, useAdmin } from '../shared';
+import { api, Badge, fmtAgo, prettyDetails, useAdmin } from '../shared';
+import { Orbit, Scoped, type OrbitNode } from '../menu/Orbit';
+import menu from '../menu/menu.module.css';
 import styles from '../admin.module.css';
 
 interface Row {
@@ -47,68 +49,66 @@ export function Logs() {
     load();
   }, [group]);
 
+  const nodes: OrbitNode[] = (rows ?? []).map((r) => ({
+    key: r.id,
+    label: r.action,
+    mark: (r.actor_name.trim()[0] ?? '?').toUpperCase(),
+    title: r.actor_name,
+    text: r.details ? prettyDetails(r.details) : r.action,
+    extra: (
+      <>
+        <Badge tone="accent">{r.action}</Badge> {fmtAgo(r.created_at)}
+        {r.target_account_id ? ` · target #${r.target_account_id}` : ''}
+      </>
+    ),
+    hint: 'Open target',
+    run: r.target_account_id ? () => ctx.openPlayer(r.target_account_id!) : undefined,
+  }));
+  if (hasMore)
+    nodes.push({
+      key: 'more',
+      label: 'Load more',
+      icon: 'plus',
+      text: 'Load older entries',
+      hint: 'Load',
+      run: () => load(true),
+    });
+
   return (
-    <div className={styles.page}>
-      <header className={styles.pageHead}>
-        <div>
-          <div className="eyebrow">Every staff and system action</div>
-          <h1 className={styles.pageTitle}>Audit log</h1>
-        </div>
-      </header>
-      <div className={styles.chipRow}>
-        {GROUPS.map((g) => (
-          <button
-            key={g.label}
-            type="button"
-            className={`${styles.chip} ${group === g.prefix ? styles.chipActive : ''}`}
-            onClick={() => setGroup(g.prefix)}
-          >
-            {g.label}
-          </button>
-        ))}
-      </div>
-      <div className={styles.searchBox}>
-        <Icon name="search" size={15} />
-        <input
-          className={styles.searchInput}
-          placeholder="Filter action, e.g. punish.ban (Enter)"
-          value={action}
-          onChange={(e) => setAction(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') load();
-          }}
-        />
-      </div>
-      {!rows && (
-        <div className={styles.center}>
-          <Spinner />
-        </div>
-      )}
-      {rows && rows.length === 0 && <Empty text="No entries" />}
-      <div className={styles.feed}>
-        {rows?.map((r) => (
-          <div key={r.id} className={styles.feedRow}>
-            <span className={styles.feedDot} />
-            <div className={styles.feedMain}>
-              <div>
-                <strong>{r.actor_name}</strong> <Badge tone="accent">{r.action}</Badge>
-                {r.target_account_id && (
-                  <button type="button" className={styles.link} onClick={() => ctx.openPlayer(r.target_account_id!)}>
-                    #{r.target_account_id}
-                  </button>
-                )}
-              </div>
-              {r.details && <div className={styles.feedDetails}>{prettyDetails(r.details)}</div>}
+    <Orbit
+      nodes={nodes}
+      per={10}
+      empty={rows ? 'No entries' : <Spinner />}
+      head={
+        <Scoped className={menu.oScope}>
+          <div className={menu.oBar}>
+            <div className={styles.chipRow}>
+              {GROUPS.map((g) => (
+                <button
+                  key={g.label}
+                  type="button"
+                  className={`${styles.chip} ${group === g.prefix ? styles.chipActive : ''}`}
+                  onClick={() => setGroup(g.prefix)}
+                >
+                  {g.label}
+                </button>
+              ))}
             </div>
-            <span className={styles.feedTime}>{fmtAgo(r.created_at)}</span>
+            <div className={styles.searchBox}>
+              <Icon name="search" size={15} />
+              <input
+                className={styles.searchInput}
+                placeholder="Filter action, e.g. punish.ban (Enter)"
+                value={action}
+                onChange={(e) => setAction(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') load();
+                }}
+              />
+            </div>
           </div>
-        ))}
-      </div>
-      {hasMore && (
-        <button type="button" className={`btn btn-sm ${styles.more}`} onClick={() => load(true)}>
-          Load more
-        </button>
-      )}
-    </div>
+        </Scoped>
+      }
+    />
   );
 }

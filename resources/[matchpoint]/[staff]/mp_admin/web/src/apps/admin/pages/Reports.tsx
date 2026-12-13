@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { Spinner } from '../../../components/Controls';
 import { api, Badge, Card, Empty, fmtAgo, fmtDate, runAction, useAdmin } from '../shared';
+import { OnSelect, Orbit, Scoped, type OrbitNode } from '../menu/Orbit';
+import menu from '../menu/menu.module.css';
 import styles from '../admin.module.css';
 
 interface Report {
@@ -148,279 +150,265 @@ export function Reports() {
   const mine = (r: Report) => r.claimed_by !== null && r.claimed_by === ctx.self;
   const handle = ctx.can('report.handle');
 
-  return (
-    <div className={styles.page}>
-      <header className={styles.pageHead}>
-        <div>
-          <div className="eyebrow">Player voice</div>
-          <h1 className={styles.pageTitle}>Reports</h1>
-        </div>
-        <button type="button" className="btn btn-sm" onClick={() => load()}>
-          <Icon name="refresh" size={14} /> Refresh
-        </button>
-      </header>
-      <div className={styles.segmented}>
-        {FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            className={`${styles.segment} ${filter === f.id ? styles.segmentActive : ''}`}
-            onClick={() => {
-              setFilter(f.id);
-              setOpenId(null);
-            }}
-          >
-            {f.label}
-          </button>
-        ))}
-      </div>
+  const claimable = (r: Report) =>
+    handle && r.status === 'open' && (r.target_account !== ctx.self || ctx.can('report.override'));
 
-      {filter === 'staff' &&
-        (!staff ? (
-          <div className={styles.center}>
-            <Spinner />
-          </div>
-        ) : staff.length === 0 ? (
-          <Empty text="No closed reports in the last 30 days" />
-        ) : (
-          <div className={styles.list}>
-            {staff.map((s, i) => (
-              <div key={s.accountId} className={styles.listRow} onClick={() => ctx.openPlayer(s.accountId)}>
-                <div className={styles.listMain}>
-                  <div className={styles.listTitle}>
-                    <span className="mono">{String(i + 1).padStart(2, '0')}</span>
-                    <strong>{s.name}</strong>
-                  </div>
-                  <div className={styles.listMeta}>
-                    {s.handled} handled · {s.resolved} actioned · {s.rejected} closed · avg response{' '}
-                    {seconds(s.response)} · last {fmtAgo(s.lastAt)}
-                  </div>
-                </div>
-                <Badge tone="accent">{s.handled}</Badge>
-              </div>
-            ))}
-          </div>
-        ))}
-
-      {filter !== 'staff' && !rows && (
-        <div className={styles.center}>
-          <Spinner />
-        </div>
-      )}
-      {filter !== 'staff' && error && <Empty text={error} />}
-      {filter !== 'staff' && rows && rows.length === 0 && !error && (
-        <Empty text={filter === 'open' ? 'No open reports. All clear.' : 'Nothing to show'} />
-      )}
-
-      {filter !== 'staff' && rows && rows.length > 0 && (
-        <div className={styles.list}>
-          {rows.map((r) => (
-            <div key={r.id}>
-              <div className={styles.listRow} onClick={() => setOpenId(openId === r.id ? null : r.id)}>
-                <div className={styles.listMain}>
-                  <div className={styles.listTitle}>
-                    <Badge tone={TONE[r.status]}>{r.status}</Badge>
-                    <span className="mono">#{r.id}</span>
-                    <strong>{r.target_name}</strong>
-                    <Badge tone="accent">{r.categoryLabel}</Badge>
-                    {r.targetSrc !== null && <Badge tone="success">online · {r.targetSrc}</Badge>}
-                  </div>
-                  <div className={styles.listSub}>{r.message}</div>
-                  <div className={styles.listMeta}>
-                    by {r.reporter_name} · {fmtAgo(r.created_at)}
-                    {r.claimed_name && r.status === 'claimed' && ` · held by ${r.claimed_name}`}
-                    {r.closed_name && ` · closed by ${r.closed_name}`}
-                  </div>
-                </div>
-                {handle && r.status === 'open' && (r.target_account !== ctx.self || ctx.can('report.override')) && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      act(r.id, 'claim', 'Claim');
-                    }}
-                  >
-                    Claim
-                  </button>
-                )}
-                {handle && r.status === 'claimed' && mine(r) && <Badge tone="warning">Yours</Badge>}
-              </div>
-
-              {openId === r.id && (
-                <div className={styles.reportDetail}>
-                  {!detail ? (
-                    <div className={styles.center}>
-                      <Spinner />
+  const nodes: OrbitNode[] =
+    filter === 'staff'
+      ? (staff ?? []).map((s, i) => ({
+          key: `s${s.accountId}`,
+          label: s.name,
+          mark: s.handled,
+          title: `${String(i + 1).padStart(2, '0')} · ${s.name}`,
+          text: `${s.handled} handled · ${s.resolved} actioned · ${s.rejected} closed · avg response ${seconds(s.response)} · last ${fmtAgo(s.lastAt)}`,
+          hint: 'Open file',
+          run: () => ctx.openPlayer(s.accountId),
+        }))
+      : (rows ?? []).map((r) => ({
+          key: r.id,
+          label: r.target_name,
+          mark: `#${r.id}`,
+          flag: r.status === 'open' ? ('danger' as const) : r.status === 'claimed' ? ('warn' as const) : undefined,
+          title: `${r.target_name} · ${r.categoryLabel}`,
+          text: r.message,
+          hint: 'Claim',
+          run: claimable(r) ? () => act(r.id, 'claim', 'Claim') : undefined,
+          detail: () => (
+            <>
+              <OnSelect id={r.id} run={() => setOpenId(r.id)} />
+              <div className={styles.list}>
+                <div className={styles.listRow}>
+                  <div className={styles.listMain}>
+                    <div className={styles.listTitle}>
+                      <Badge tone={TONE[r.status]}>{r.status}</Badge>
+                      <span className="mono">#{r.id}</span>
+                      <strong>{r.target_name}</strong>
+                      <Badge tone="accent">{r.categoryLabel}</Badge>
+                      {r.targetSrc !== null && <Badge tone="success">online · {r.targetSrc}</Badge>}
+                      {handle && r.status === 'claimed' && mine(r) && <Badge tone="warning">Yours</Badge>}
                     </div>
-                  ) : (
-                    <>
-                      <div className={styles.buttons}>
-                        {detail.targetSrc !== null && ctx.can('player.teleport') && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => runAction(ctx, detail.target_account as number, 'goto', {}, 'Go to')}
-                          >
-                            <Icon name="send" size={13} /> Go to target
-                          </button>
-                        )}
-                        {detail.targetSrc !== null && ctx.can('player.spectate') && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => runAction(ctx, detail.target_account as number, 'spectate', {}, 'Spectate')}
-                          >
-                            <Icon name="eye" size={13} /> Spectate
-                          </button>
-                        )}
-                        {detail.target_account !== null && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => ctx.openPlayer(detail.target_account as number)}
-                          >
-                            <Icon name="user" size={13} /> Target file
-                          </button>
-                        )}
+                    <div className={styles.listSub}>{r.message}</div>
+                    <div className={styles.listMeta}>
+                      by {r.reporter_name} · {fmtAgo(r.created_at)}
+                      {r.claimed_name && r.status === 'claimed' && ` · held by ${r.claimed_name}`}
+                      {r.closed_name && ` · closed by ${r.closed_name}`}
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className={styles.reportDetail}>
+                {!detail || detail.id !== r.id ? (
+                  <div className={styles.center}>
+                    <Spinner />
+                  </div>
+                ) : (
+                  <>
+                    <div className={styles.buttons}>
+                      {detail.targetSrc !== null && ctx.can('player.teleport') && (
                         <button
                           type="button"
                           className="btn btn-sm"
-                          onClick={() => ctx.openPlayer(detail.reporter_account)}
+                          onClick={() => runAction(ctx, detail.target_account as number, 'goto', {}, 'Go to')}
                         >
-                          <Icon name="idCard" size={13} /> Reporter file
+                          <Icon name="send" size={13} /> Go to target
                         </button>
-                        {handle && detail.status === 'claimed' && mine(detail) && (
-                          <button
-                            type="button"
-                            className="btn btn-sm"
-                            onClick={() => act(detail.id, 'release', 'Release')}
-                          >
-                            Release
-                          </button>
-                        )}
-                        {handle &&
-                          (detail.status === 'open' || detail.status === 'claimed') &&
-                          (detail.target_account !== ctx.self || ctx.can('report.override')) && (
-                            <>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-primary"
-                                onClick={() => act(detail.id, 'resolve', 'Resolve')}
-                              >
-                                <Icon name="check" size={13} /> Resolve
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-danger"
-                                onClick={() => act(detail.id, 'reject', 'Reject')}
-                              >
-                                <Icon name="x" size={13} /> Reject
-                              </button>
-                            </>
-                          )}
-                      </div>
-                      {detail.note && (
-                        <div className={styles.banner}>
-                          <Icon name="info" size={14} /> {detail.status === 'resolved' ? 'Action' : 'Closed'}:{' '}
-                          {detail.note}
-                        </div>
                       )}
-                      <div className={styles.reportGrid}>
-                        <Card title="At report time" icon="pin">
-                          {detail.evidence ? (
-                            <div className={styles.facts}>
-                              <div>
-                                <span>Mode</span>
-                                <b>{detail.evidence.target?.mode ?? '—'}</b>
-                              </div>
-                              <div>
-                                <span>Distance between</span>
-                                <b>{detail.evidence.distance !== null ? `${detail.evidence.distance} m` : '—'}</b>
-                              </div>
-                              <div>
-                                <span>Target health</span>
-                                <b>
-                                  {detail.evidence.target
-                                    ? `${detail.evidence.target.health} / ${detail.evidence.target.armour}`
-                                    : '—'}
-                                </b>
-                              </div>
-                              <div>
-                                <span>Same world</span>
-                                <b>
-                                  {detail.evidence.target && detail.evidence.reporter
-                                    ? detail.evidence.target.bucket === detail.evidence.reporter.bucket
-                                      ? 'Yes'
-                                      : 'No'
-                                    : '—'}
-                                </b>
-                              </div>
-                              <div>
-                                <span>Target ping</span>
-                                <b>{detail.evidence.target ? `${detail.evidence.target.ping} ms` : '—'}</b>
-                              </div>
-                              <div>
-                                <span>Created</span>
-                                <b>{fmtDate(detail.created_at)}</b>
-                              </div>
-                            </div>
-                          ) : (
-                            <Empty text="No snapshot" />
-                          )}
-                        </Card>
-                        <Card title={`Earlier reports on ${detail.target_name}`} icon="list">
-                          {detail.targetHistory.length === 0 ? (
-                            <Empty text="First report on this player" />
-                          ) : (
-                            <div className={styles.feed}>
-                              {detail.targetHistory.map((h) => (
-                                <div key={h.id} className={styles.feedRow}>
-                                  <span className={styles.feedDot} />
-                                  <div className={styles.feedMain}>
-                                    <div>
-                                      <span className="mono">#{h.id}</span>{' '}
-                                      <Badge tone={TONE[h.status]}>{h.status}</Badge> {h.category}
-                                    </div>
-                                    <div className={styles.feedDetails}>by {h.reporter_name}</div>
-                                  </div>
-                                  <span className={styles.feedTime}>{fmtAgo(h.created_at)}</span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </Card>
+                      {detail.targetSrc !== null && ctx.can('player.spectate') && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => runAction(ctx, detail.target_account as number, 'spectate', {}, 'Spectate')}
+                        >
+                          <Icon name="eye" size={13} /> Spectate
+                        </button>
+                      )}
+                      {detail.target_account !== null && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => ctx.openPlayer(detail.target_account as number)}
+                        >
+                          <Icon name="user" size={13} /> Target file
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => ctx.openPlayer(detail.reporter_account)}
+                      >
+                        <Icon name="idCard" size={13} /> Reporter file
+                      </button>
+                      {handle && detail.status === 'claimed' && mine(detail) && (
+                        <button
+                          type="button"
+                          className="btn btn-sm"
+                          onClick={() => act(detail.id, 'release', 'Release')}
+                        >
+                          Release
+                        </button>
+                      )}
+                      {handle &&
+                        (detail.status === 'open' || detail.status === 'claimed') &&
+                        (detail.target_account !== ctx.self || ctx.can('report.override')) && (
+                          <>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              onClick={() => act(detail.id, 'resolve', 'Resolve')}
+                            >
+                              <Icon name="check" size={13} /> Resolve
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-danger"
+                              onClick={() => act(detail.id, 'reject', 'Reject')}
+                            >
+                              <Icon name="x" size={13} /> Reject
+                            </button>
+                          </>
+                        )}
+                    </div>
+                    {detail.note && (
+                      <div className={styles.banner}>
+                        <Icon name="info" size={14} /> {detail.status === 'resolved' ? 'Action' : 'Closed'}:{' '}
+                        {detail.note}
                       </div>
-                      <Card title="Chat before the report" icon="megaphone">
-                        {!detail.evidence || detail.evidence.chat.length === 0 ? (
-                          <Empty text="No chat from either player in the last minutes" />
+                    )}
+                    <div className={styles.reportGrid}>
+                      <Card title="At report time" icon="pin">
+                        {detail.evidence ? (
+                          <div className={styles.facts}>
+                            <div>
+                              <span>Mode</span>
+                              <b>{detail.evidence.target?.mode ?? '—'}</b>
+                            </div>
+                            <div>
+                              <span>Distance between</span>
+                              <b>{detail.evidence.distance !== null ? `${detail.evidence.distance} m` : '—'}</b>
+                            </div>
+                            <div>
+                              <span>Target health</span>
+                              <b>
+                                {detail.evidence.target
+                                  ? `${detail.evidence.target.health} / ${detail.evidence.target.armour}`
+                                  : '—'}
+                              </b>
+                            </div>
+                            <div>
+                              <span>Same world</span>
+                              <b>
+                                {detail.evidence.target && detail.evidence.reporter
+                                  ? detail.evidence.target.bucket === detail.evidence.reporter.bucket
+                                    ? 'Yes'
+                                    : 'No'
+                                  : '—'}
+                              </b>
+                            </div>
+                            <div>
+                              <span>Target ping</span>
+                              <b>{detail.evidence.target ? `${detail.evidence.target.ping} ms` : '—'}</b>
+                            </div>
+                            <div>
+                              <span>Created</span>
+                              <b>{fmtDate(detail.created_at)}</b>
+                            </div>
+                          </div>
                         ) : (
-                          <div className={styles.chatLog}>
-                            {[...detail.evidence.chat].reverse().map((c, i) => (
-                              <div key={i} className={c.accountId === detail.target_account ? styles.chatTarget : ''}>
-                                <time>
-                                  {new Date(c.at).toLocaleTimeString([], {
-                                    hour: '2-digit',
-                                    minute: '2-digit',
-                                    second: '2-digit',
-                                    hour12: false,
-                                  })}
-                                </time>
-                                <b>{c.name}</b>
-                                <span dir="auto">{c.message}</span>
+                          <Empty text="No snapshot" />
+                        )}
+                      </Card>
+                      <Card title={`Earlier reports on ${detail.target_name}`} icon="list">
+                        {detail.targetHistory.length === 0 ? (
+                          <Empty text="First report on this player" />
+                        ) : (
+                          <div className={styles.feed}>
+                            {detail.targetHistory.map((h) => (
+                              <div key={h.id} className={styles.feedRow}>
+                                <span className={styles.feedDot} />
+                                <div className={styles.feedMain}>
+                                  <div>
+                                    <span className="mono">#{h.id}</span>{' '}
+                                    <Badge tone={TONE[h.status]}>{h.status}</Badge> {h.category}
+                                  </div>
+                                  <div className={styles.feedDetails}>by {h.reporter_name}</div>
+                                </div>
+                                <span className={styles.feedTime}>{fmtAgo(h.created_at)}</span>
                               </div>
                             ))}
                           </div>
                         )}
                       </Card>
-                    </>
-                  )}
-                </div>
-              )}
+                    </div>
+                    <Card title="Chat before the report" icon="megaphone">
+                      {!detail.evidence || detail.evidence.chat.length === 0 ? (
+                        <Empty text="No chat from either player in the last minutes" />
+                      ) : (
+                        <div className={styles.chatLog}>
+                          {[...detail.evidence.chat].reverse().map((c, i) => (
+                            <div key={i} className={c.accountId === detail.target_account ? styles.chatTarget : ''}>
+                              <time>
+                                {new Date(c.at).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  second: '2-digit',
+                                  hour12: false,
+                                })}
+                              </time>
+                              <b>{c.name}</b>
+                              <span dir="auto">{c.message}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </Card>
+                  </>
+                )}
+              </div>
+            </>
+          ),
+        }));
+
+  return (
+    <Orbit
+      nodes={nodes}
+      wing={filter !== 'staff'}
+      per={filter === 'staff' ? 10 : 6}
+      empty={
+        error ??
+        ((filter === 'staff' ? staff : rows) === null ? (
+          <Spinner />
+        ) : filter === 'open' ? (
+          'No open reports. All clear.'
+        ) : filter === 'staff' ? (
+          'No closed reports in the last 30 days'
+        ) : (
+          'Nothing to show'
+        ))
+      }
+      head={
+        <Scoped className={menu.oScope}>
+          <div className={menu.oBar}>
+            <div className={styles.segmented}>
+              {FILTERS.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`${styles.segment} ${filter === f.id ? styles.segmentActive : ''}`}
+                  onClick={() => {
+                    setFilter(f.id);
+                    setOpenId(null);
+                  }}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
-          ))}
-        </div>
-      )}
-    </div>
+            <button type="button" className="btn btn-sm" onClick={() => load()}>
+              <Icon name="refresh" size={14} /> Refresh
+            </button>
+          </div>
+        </Scoped>
+      }
+    />
   );
 }

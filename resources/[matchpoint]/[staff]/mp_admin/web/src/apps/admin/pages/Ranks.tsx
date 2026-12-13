@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { Spinner } from '../../../components/Controls';
 import { api, Badge, Card, Empty, fmtDate, useAdmin } from '../shared';
+import { OnSelect, Orbit, type OrbitNode } from '../menu/Orbit';
 import styles from '../admin.module.css';
 import rankStyles from './ranks.module.css';
 
@@ -217,267 +218,276 @@ export function Ranks() {
     patch({ permissions: [...next] });
   };
 
-  return (
-    <div className={styles.page}>
-      <div className={rankStyles.layout}>
-        <div className={rankStyles.list}>
-          <button type="button" className="btn btn-primary" onClick={create}>
-            <Icon name="plus" size={14} /> New rank
-          </button>
-          {data.ranks.map((r) => (
-            <button
-              key={r.name}
-              type="button"
-              className={`${rankStyles.rank} ${draft.name === r.name ? rankStyles.on : ''}`}
-              onClick={() => setDraft(draftOf(r))}
-            >
-              <i style={{ background: r.color }} />
-              <span dir="auto">{r.label}</span>
-              <small>{r.priority}</small>
+  const editor = (
+    <div className={rankStyles.editor}>
+      <Card
+        title={draft.name ? (current?.label ?? draft.label) : 'New rank'}
+        icon="crown"
+        action={
+          <div className={rankStyles.actions}>
+            {draft.name && !isFull && !isDefault && !locked && (
+              <button
+                type="button"
+                className="btn btn-sm btn-danger"
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    await ctx.ask({
+                      title: `Delete ${current?.label}?`,
+                      message: `${members.length} players will lose this rank.`,
+                      confirmLabel: 'Delete',
+                      danger: true,
+                    })
+                  )
+                    run('rankDelete', { name: draft.name }, 'Rank deleted');
+                }}
+              >
+                Delete
+              </button>
+            )}
+            <button type="button" className="btn btn-sm btn-primary" disabled={busy || locked} onClick={save}>
+              {draft.name ? 'Save' : 'Create'}
             </button>
-          ))}
-        </div>
-
-        <div className={rankStyles.editor}>
-          <Card
-            title={draft.name ? (current?.label ?? draft.label) : 'New rank'}
-            icon="crown"
-            action={
-              <div className={rankStyles.actions}>
-                {draft.name && !isFull && !isDefault && !locked && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-danger"
-                    disabled={busy}
-                    onClick={async () => {
-                      if (
-                        await ctx.ask({
-                          title: `Delete ${current?.label}?`,
-                          message: `${members.length} players will lose this rank.`,
-                          confirmLabel: 'Delete',
-                          danger: true,
-                        })
-                      )
-                        run('rankDelete', { name: draft.name }, 'Rank deleted');
-                    }}
-                  >
-                    Delete
-                  </button>
-                )}
-                <button type="button" className="btn btn-sm btn-primary" disabled={busy || locked} onClick={save}>
-                  {draft.name ? 'Save' : 'Create'}
-                </button>
-              </div>
-            }
-          >
-            {locked && <p className={styles.note}>You can only edit ranks below your own.</p>}
-            {isFull && <p className={styles.note}>This rank always has every permission.</p>}
-            <div className={rankStyles.fields}>
+          </div>
+        }
+      >
+        {locked && <p className={styles.note}>You can only edit ranks below your own.</p>}
+        {isFull && <p className={styles.note}>This rank always has every permission.</p>}
+        <div className={rankStyles.fields}>
+          <label>
+            <span>Name</span>
+            <input
+              className="input"
+              dir="auto"
+              maxLength={32}
+              value={draft.label}
+              disabled={locked}
+              onChange={(e) => patch({ label: e.target.value })}
+            />
+          </label>
+          <label>
+            <span>Color</span>
+            <input
+              type="color"
+              value={draft.color}
+              disabled={locked}
+              onChange={(e) => patch({ color: e.target.value })}
+            />
+          </label>
+          {!isFull && (
+            <>
               <label>
-                <span>Name</span>
+                <span>Level (1 to 99, higher controls lower)</span>
                 <input
                   className="input"
-                  dir="auto"
-                  maxLength={32}
-                  value={draft.label}
-                  disabled={locked}
-                  onChange={(e) => patch({ label: e.target.value })}
+                  inputMode="numeric"
+                  value={draft.priority}
+                  disabled={locked || isDefault}
+                  onChange={(e) => patch({ priority: e.target.value })}
                 />
               </label>
               <label>
-                <span>Color</span>
+                <span>Includes everything from</span>
+                <select
+                  className="input"
+                  value={draft.inherits}
+                  disabled={locked || isDefault}
+                  onChange={(e) => patch({ inherits: e.target.value })}
+                >
+                  <option value="">Nothing</option>
+                  {data.ranks
+                    .filter((r) => r.name !== draft.name && r.priority < Number(draft.priority))
+                    .map((r) => (
+                      <option key={r.name} value={r.name}>
+                        {r.label}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <label>
+                <span>Longest ban (7d, empty for no limit)</span>
                 <input
-                  type="color"
-                  value={draft.color}
+                  className="input"
+                  value={draft.maxBan}
+                  placeholder="No limit"
                   disabled={locked}
-                  onChange={(e) => patch({ color: e.target.value })}
+                  onChange={(e) => patch({ maxBan: e.target.value })}
                 />
               </label>
-              {!isFull && (
-                <>
-                  <label>
-                    <span>Level (1 to 99, higher controls lower)</span>
-                    <input
-                      className="input"
-                      inputMode="numeric"
-                      value={draft.priority}
-                      disabled={locked || isDefault}
-                      onChange={(e) => patch({ priority: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    <span>Includes everything from</span>
-                    <select
-                      className="input"
-                      value={draft.inherits}
-                      disabled={locked || isDefault}
-                      onChange={(e) => patch({ inherits: e.target.value })}
-                    >
-                      <option value="">Nothing</option>
-                      {data.ranks
-                        .filter((r) => r.name !== draft.name && r.priority < Number(draft.priority))
-                        .map((r) => (
-                          <option key={r.name} value={r.name}>
-                            {r.label}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Longest ban (7d, empty for no limit)</span>
-                    <input
-                      className="input"
-                      value={draft.maxBan}
-                      placeholder="No limit"
-                      disabled={locked}
-                      onChange={(e) => patch({ maxBan: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    <span>Longest jail (2h, empty for no limit)</span>
-                    <input
-                      className="input"
-                      value={draft.maxJail}
-                      placeholder="No limit"
-                      disabled={locked}
-                      onChange={(e) => patch({ maxJail: e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    <span>Queue points (empty uses the level)</span>
-                    <input
-                      className="input"
-                      inputMode="numeric"
-                      value={draft.queuePoints}
-                      placeholder={String((Number(draft.priority) || 0) * 10)}
-                      disabled={locked}
-                      onChange={(e) => patch({ queuePoints: e.target.value })}
-                    />
-                  </label>
-                  <label className={rankStyles.check}>
-                    <input
-                      type="checkbox"
-                      checked={draft.reserved}
-                      disabled={locked}
-                      onChange={(e) => patch({ reserved: e.target.checked })}
-                    />
-                    <span>Can use reserved server slots</span>
-                  </label>
-                </>
-              )}
-            </div>
-          </Card>
-
-          {!isFull &&
-            data.catalog.map((group) => {
-              const usable = group.items
-                .filter((i) => !inherited.has(i.key) && (held.has(i.key) || own.has(i.key)))
-                .map((i) => i.key);
-              const all = usable.length > 0 && usable.every((key) => own.has(key));
-              return (
-                <Card
-                  key={group.group}
-                  title={group.group}
-                  action={
-                    usable.length > 0 && !locked ? (
-                      <button type="button" className={styles.chip} onClick={() => toggle(usable, !all)}>
-                        {all ? 'Clear' : 'Select all'}
-                      </button>
-                    ) : undefined
-                  }
-                >
-                  <div className={rankStyles.permissions}>
-                    {group.items.map((item) => {
-                      const from = inherited.has(item.key);
-                      return (
-                        <label key={item.key} className={rankStyles.check} title={item.key}>
-                          <input
-                            type="checkbox"
-                            checked={from || own.has(item.key)}
-                            disabled={locked || from || (!held.has(item.key) && !own.has(item.key))}
-                            onChange={(e) => toggle([item.key], e.target.checked)}
-                          />
-                          <span>
-                            {item.label}
-                            {from && <small> included</small>}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </Card>
-              );
-            })}
-
-          {draft.name && (
-            <Card title={`Players with this rank (${members.length})`} icon="users">
-              {!isFull && !isDefault && !locked && (
-                <>
-                  <div className={styles.searchBox}>
-                    <Icon name="search" size={15} />
-                    <input
-                      className={styles.searchInput}
-                      value={query}
-                      placeholder="Give this rank: player name or ID"
-                      onChange={(e) => setQuery(e.target.value)}
-                    />
-                  </div>
-                  {found.map((player) => (
-                    <div key={player.id} className={rankStyles.member}>
-                      <span dir="auto">{player.name}</span>
-                      <small>#{player.id}</small>
-                      <button
-                        type="button"
-                        className={styles.chip}
-                        disabled={busy}
-                        onClick={() => {
-                          setQuery('');
-                          run(
-                            'rankAssign',
-                            { account: player.id, name: draft.name },
-                            `${player.name} is now ${current?.label}`,
-                            draft.name,
-                          );
-                        }}
-                      >
-                        Give rank
-                      </button>
-                    </div>
-                  ))}
-                </>
-              )}
-              {members.length === 0 && <Empty text="No players have this rank" />}
-              {members.map((m) => (
-                <div key={m.id} className={rankStyles.member}>
-                  <span dir="auto">{m.name}</span>
-                  <small>#{m.id}</small>
-                  {m.assigned ? (
-                    <small>
-                      {m.grantedBy ? `Given by ${m.grantedBy}` : 'Given from the database'}
-                      {m.expires ? `, until ${fmtDate(m.expires * 1000)}` : ''}
-                    </small>
-                  ) : (
-                    <small>From cfg/permissions.cfg</small>
-                  )}
-                  {m.assigned && m.current && m.current !== m.assigned && (
-                    <Badge tone="warning">{`Active: ${labelOf(m.current)?.label ?? m.current}`}</Badge>
-                  )}
-                  {m.assigned && !locked && m.id !== ctx.self && (
-                    <button
-                      type="button"
-                      className={styles.chip}
-                      disabled={busy}
-                      onClick={() => run('rankAssign', { account: m.id }, `Rank removed from ${m.name}`, draft.name)}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-              ))}
-            </Card>
+              <label>
+                <span>Longest jail (2h, empty for no limit)</span>
+                <input
+                  className="input"
+                  value={draft.maxJail}
+                  placeholder="No limit"
+                  disabled={locked}
+                  onChange={(e) => patch({ maxJail: e.target.value })}
+                />
+              </label>
+              <label>
+                <span>Queue points (empty uses the level)</span>
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  value={draft.queuePoints}
+                  placeholder={String((Number(draft.priority) || 0) * 10)}
+                  disabled={locked}
+                  onChange={(e) => patch({ queuePoints: e.target.value })}
+                />
+              </label>
+              <label className={rankStyles.check}>
+                <input
+                  type="checkbox"
+                  checked={draft.reserved}
+                  disabled={locked}
+                  onChange={(e) => patch({ reserved: e.target.checked })}
+                />
+                <span>Can use reserved server slots</span>
+              </label>
+            </>
           )}
         </div>
-      </div>
+      </Card>
+
+      {!isFull &&
+        data.catalog.map((group) => {
+          const usable = group.items
+            .filter((i) => !inherited.has(i.key) && (held.has(i.key) || own.has(i.key)))
+            .map((i) => i.key);
+          const all = usable.length > 0 && usable.every((key) => own.has(key));
+          return (
+            <Card
+              key={group.group}
+              title={group.group}
+              action={
+                usable.length > 0 && !locked ? (
+                  <button type="button" className={styles.chip} onClick={() => toggle(usable, !all)}>
+                    {all ? 'Clear' : 'Select all'}
+                  </button>
+                ) : undefined
+              }
+            >
+              <div className={rankStyles.permissions}>
+                {group.items.map((item) => {
+                  const from = inherited.has(item.key);
+                  return (
+                    <label key={item.key} className={rankStyles.check} title={item.key}>
+                      <input
+                        type="checkbox"
+                        checked={from || own.has(item.key)}
+                        disabled={locked || from || (!held.has(item.key) && !own.has(item.key))}
+                        onChange={(e) => toggle([item.key], e.target.checked)}
+                      />
+                      <span>
+                        {item.label}
+                        {from && <small> included</small>}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </Card>
+          );
+        })}
+
+      {draft.name && (
+        <Card title={`Players with this rank (${members.length})`} icon="users">
+          {!isFull && !isDefault && !locked && (
+            <>
+              <div className={styles.searchBox}>
+                <Icon name="search" size={15} />
+                <input
+                  className={styles.searchInput}
+                  value={query}
+                  placeholder="Give this rank: player name or ID"
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </div>
+              {found.map((player) => (
+                <div key={player.id} className={rankStyles.member}>
+                  <span dir="auto">{player.name}</span>
+                  <small>#{player.id}</small>
+                  <button
+                    type="button"
+                    className={styles.chip}
+                    disabled={busy}
+                    onClick={() => {
+                      setQuery('');
+                      run(
+                        'rankAssign',
+                        { account: player.id, name: draft.name },
+                        `${player.name} is now ${current?.label}`,
+                        draft.name,
+                      );
+                    }}
+                  >
+                    Give rank
+                  </button>
+                </div>
+              ))}
+            </>
+          )}
+          {members.length === 0 && <Empty text="No players have this rank" />}
+          {members.map((m) => (
+            <div key={m.id} className={rankStyles.member}>
+              <span dir="auto">{m.name}</span>
+              <small>#{m.id}</small>
+              {m.assigned ? (
+                <small>
+                  {m.grantedBy ? `Given by ${m.grantedBy}` : 'Given from the database'}
+                  {m.expires ? `, until ${fmtDate(m.expires * 1000)}` : ''}
+                </small>
+              ) : (
+                <small>From cfg/permissions.cfg</small>
+              )}
+              {m.assigned && m.current && m.current !== m.assigned && (
+                <Badge tone="warning">{`Active: ${labelOf(m.current)?.label ?? m.current}`}</Badge>
+              )}
+              {m.assigned && !locked && m.id !== ctx.self && (
+                <button
+                  type="button"
+                  className={styles.chip}
+                  disabled={busy}
+                  onClick={() => run('rankAssign', { account: m.id }, `Rank removed from ${m.name}`, draft.name)}
+                >
+                  Remove
+                </button>
+              )}
+            </div>
+          ))}
+        </Card>
+      )}
     </div>
   );
+
+  const nodes: OrbitNode[] = [
+    ...data.ranks.map((r): OrbitNode => ({
+      key: r.name,
+      label: r.label,
+      mark: r.priority,
+      color: r.color,
+      title: r.label,
+      text: `Level ${r.priority}`,
+      detail: () => (
+        <>
+          <OnSelect id={r.name} run={() => setDraft(draftOf(r))} />
+          {draft.name === r.name && editor}
+        </>
+      ),
+    })),
+    {
+      key: ':new',
+      label: 'New rank',
+      icon: 'plus',
+      text: 'Create a rank with its own permissions',
+      detail: () => (
+        <>
+          <OnSelect id=":new" run={create} />
+          {editor}
+        </>
+      ),
+    },
+  ];
+
+  return <Orbit nodes={nodes} wing per={7} />;
 }
