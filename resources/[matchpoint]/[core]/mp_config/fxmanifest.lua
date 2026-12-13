@@ -9,4 +9,5 @@ description('Match Point configuration (shared files are sent to clients, server
 
 files({
     'shared/*.lua',
+    'brand/*',
 })

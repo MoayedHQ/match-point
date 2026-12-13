@@ -196,4 +196,16 @@ CreateThread(function()
     end
 end)
 
+do
+    local brand = type(MPConfig) == 'table' and type(MPConfig.Brand) == 'table' and MPConfig.Brand or {}
+    local enabled = brand.Enabled == true
+    send({
+        app = '*',
+        type = 'brand',
+        enabled = enabled,
+        name = enabled and type(brand.Name) == 'string' and brand.Name or '',
+        logo = enabled and type(brand.Logo) == 'string' and brand.Logo or '',
+    })
+end
+
 MPUI = UI

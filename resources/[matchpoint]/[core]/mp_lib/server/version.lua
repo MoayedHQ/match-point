@@ -93,7 +93,7 @@ AddEventHandler('onServerResourceStart', queue)
 
 CreateThread(function()
     print('^5==============================================================^7')
-    print('^5  Match Point^7  -  Engineered by ^5Moayed^7')
+    print('^7  Engineered by ^5Moayed^7')
     print('^7  Free, Non-Commercial License. Selling or reselling any part')
     print('^7  of this software is prohibited. See LICENSE for full terms.')
     print(('^7  %s^7'):format(REPO))

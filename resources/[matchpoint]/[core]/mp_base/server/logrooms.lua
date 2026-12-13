@@ -1,8 +1,9 @@
 local cfg = MPServerConfig.Logs
 local discord = MPServerConfig.Discord
 
-local CATEGORY_NAME = 'Match Point Logs'
-local WEBHOOK_NAME = 'Match Point'
+local BRAND = MPConfig.Core.ServerName ~= '' and MPConfig.Core.ServerName or 'Server'
+local CATEGORY_NAME = BRAND .. ' Logs'
+local WEBHOOK_NAME = BRAND
 local TYPE_TEXT, TYPE_CATEGORY = 0, 4
 local VIEW_CHANNEL, MANAGE_CHANNELS, MANAGE_WEBHOOKS = 1024, 16, 536870912
 local MAX_ATTEMPTS = 5

@@ -18,7 +18,7 @@ local BANNER = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 900 392'><r
     .. " font-size='15' font-weight='700' fill='#f2d40c' letter-spacing='6'>CONNECTION QUEUE</text>"
     .. "<text x='46' y='142' "
     .. FONT_TITLE
-    .. " font-size='78' fill='#ececec' letter-spacing='1'>MATCH POINT</text>"
+    .. " font-size='78' fill='#ececec' letter-spacing='1'>%s</text>"
     .. "<text x='852' y='142' text-anchor='end' "
     .. FONT_TITLE
     .. " font-size='78' fill='#f2d40c'>%d%%</text>"
@@ -155,7 +155,7 @@ local function banner(progress, stats, status)
         local x = TILE_X[i]
         tiles[i] = TILE:format(x, x + 18, xml(item[1]), x + 18, i == 1 and '#f2d40c' or '#ececec', xml(item[2]))
     end
-    local svg = BANNER:format(progress, table.concat(tiles), math.max(8, math.floor(progress * 8.04)), xml(status))
+    local svg = BANNER:format(xml(MPConfig.Core.ServerName), progress, table.concat(tiles), math.max(8, math.floor(progress * 8.04)), xml(status))
     local encoded = svg:gsub('[%%#<>"%s]', function(c)
         return ('%%%02X'):format(c:byte())
     end)
@@ -188,7 +188,7 @@ local function buildCard(entry, now)
             type = 'Image',
             url = banner(progress, stats, status),
             size = 'stretch',
-            altText = ('Match Point connection queue. Position %s. %s'):format(stats[1][2], status),
+            altText = ('Connection queue. Position %s. %s'):format(stats[1][2], status),
         },
     }
     local card = {

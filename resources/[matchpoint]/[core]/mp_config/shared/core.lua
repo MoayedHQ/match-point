@@ -1,7 +1,13 @@
 MPConfig = MPConfig or {}
 
+MPConfig.Brand = {
+    Enabled = false,
+    Name = 'Match Point',
+    Logo = '',
+}
+
 MPConfig.Core = {
-    ServerName = 'Match Point',
+    ServerName = MPConfig.Brand.Enabled and MPConfig.Brand.Name or '',
     PrimaryIdentifier = 'license',
     DefaultBucket = 0,
     StoreIpIdentifiers = false,
