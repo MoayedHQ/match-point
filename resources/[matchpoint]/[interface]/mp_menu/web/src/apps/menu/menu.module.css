@@ -703,7 +703,7 @@ button.subRow:hover b {
   animation-delay: 0.08s;
 }
 .placeFirst i {
-  color: #f2d40c;
+  color: #e6192e;
   font-size: 62px;
 }
 .placeFirst em {
@@ -920,8 +920,8 @@ button.subRow:hover b {
   opacity: 1;
 }
 .tileOn {
-  border-color: rgba(242, 212, 12, 0.6);
-  box-shadow: inset 0 -2px 0 #f2d40c;
+  border-color: rgba(230, 25, 46, 0.6);
+  box-shadow: inset 0 -2px 0 #e6192e;
 }
 .tileHero {
   flex-grow: 2;
@@ -1139,7 +1139,7 @@ button.subRow:hover b {
     rgba(255, 255, 255, 0.42),
     rgba(255, 255, 255, 0.05) 34%,
     rgba(255, 255, 255, 0.03) 66%,
-    rgba(242, 212, 12, 0.42)
+    rgba(230, 25, 46, 0.42)
   );
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
@@ -1255,7 +1255,7 @@ button.subRow:hover b {
   bottom: -3px;
   left: 0;
   height: 2px;
-  background: #f2d40c;
+  background: #e6192e;
   transition: right 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .tile:hover > b::after,
@@ -1272,7 +1272,7 @@ button.subRow:hover b {
   color: #101010;
 }
 .tileHero::before {
-  background: linear-gradient(150deg, #fff, rgba(255, 255, 255, 0.1) 40%, rgba(242, 212, 12, 0.7));
+  background: linear-gradient(150deg, #fff, rgba(255, 255, 255, 0.1) 40%, rgba(230, 25, 46, 0.7));
 }
 .tileHero::after {
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.85), transparent);
@@ -1349,7 +1349,7 @@ button.subRow:hover b {
   font-size: 15px;
 }
 .artHot {
-  stroke: #f2d40c;
+  stroke: #e6192e;
 }
 .artSlow,
 .artFast,
@@ -1418,7 +1418,7 @@ button.subRow:hover b {
   color: rgba(236, 233, 227, 0.6);
 }
 .tileHero::before {
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.06) 40%, rgba(242, 212, 12, 0.8));
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.06) 40%, rgba(230, 25, 46, 0.8));
 }
 .tileHero::after {
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.12), transparent);
@@ -1561,7 +1561,7 @@ button.subRow:hover b {
     background-color 0.2s ease;
 }
 .leverOn {
-  background: #f2d40c;
+  background: #e6192e;
 }
 .leverOn::after {
   background: #101010;
@@ -1625,8 +1625,8 @@ button.subRow:hover b {
     color 0.15s ease;
 }
 .sheetWide > header button:hover {
-  border-color: rgba(242, 212, 12, 0.42);
-  color: #f2d40c;
+  border-color: rgba(230, 25, 46, 0.42);
+  color: #e6192e;
 }
 .sheetWide .sub {
   padding: 18px 28px 24px;
@@ -1642,7 +1642,7 @@ button.subRow:hover b {
   height: 6px;
   margin: 0;
   border-radius: 999px;
-  background: linear-gradient(to right, #f2d40c var(--fill, 0%), rgba(255, 255, 255, 0.1) var(--fill, 0%));
+  background: linear-gradient(to right, #e6192e var(--fill, 0%), rgba(255, 255, 255, 0.1) var(--fill, 0%));
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
@@ -1656,7 +1656,7 @@ button.subRow:hover b {
   background: #ececec;
 }
 .slider:focus-visible::-webkit-slider-thumb {
-  background: #f2d40c;
+  background: #e6192e;
 }
 .sliderValue {
   flex: none;
@@ -1684,7 +1684,7 @@ button.subRow:hover b {
     color 0.18s ease;
 }
 .rowAction:hover {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 .roomInput {
@@ -1702,9 +1702,137 @@ button.subRow:hover b {
   outline: none;
 }
 .roomInput:focus {
-  box-shadow: inset 0 0 0 1px #f2d40c;
+  box-shadow: inset 0 0 0 1px #e6192e;
 }
 .sheetWide.sheetSide {
   left: auto;
   width: min(640px, 44vw);
+}
+
+.sheet.sheetFit {
+  width: min(620px, 40vw);
+  padding: 26px 28px 14px;
+  border: 1px solid #302c30;
+  border-radius: 10px;
+  background:
+    repeating-linear-gradient(
+      -48deg,
+      transparent 0 150px,
+      rgba(69, 10, 18, 0.08) 150px 186px,
+      transparent 186px 204px,
+      rgba(69, 10, 18, 0.08) 204px 222px,
+      transparent 222px 300px
+    ),
+    linear-gradient(180deg, rgba(18, 17, 19, 0.97), rgba(13, 12, 14, 0.98));
+  box-shadow: none;
+}
+.sheet.sheetFit > header {
+  margin-bottom: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #262326;
+}
+.sheet.sheetFit h2 {
+  font-family: var(--f-display);
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.sheet.sheetFit > header button {
+  height: 38px;
+  padding: 0 16px;
+  border: 1px solid #302c30;
+  border-radius: 7px;
+  background: #181719;
+  color: #b3b0b4;
+  font-family: var(--f-display);
+  font-size: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  transition: border-color 0.15s linear, color 0.15s linear;
+}
+.sheet.sheetFit > header button:hover {
+  border-color: #ff3548;
+  color: #f5f5f5;
+}
+.sheet.sheetFit .subRow {
+  gap: 16px;
+  min-height: 84px;
+  margin-bottom: 8px;
+  padding: 0 16px;
+  border: 1px solid #262326;
+  border-radius: 8px;
+  background: rgba(24, 23, 25, 0.7);
+  transition: border-color 0.15s linear;
+}
+.sheet.sheetFit .subRow:last-child {
+  border-bottom: 1px solid #262326;
+}
+.sheet.sheetFit .subRow:hover {
+  border-color: #48454a;
+}
+.sheet.sheetFit .subRow b {
+  font-family: var(--f-display);
+  font-size: 24px;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+}
+.sheet.sheetFit .subRow small {
+  margin-top: 2px;
+  color: #777378;
+  font-size: 16px;
+  font-weight: 600;
+}
+.sheet.sheetFit .rowAction {
+  position: relative;
+  min-width: 120px;
+  height: 46px;
+  padding: 0 44px 0 18px;
+  overflow: hidden;
+  border: 1px solid #ff3548;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #c41024, #780b18);
+  color: #f5f5f5;
+  font-family: var(--f-display);
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  transition: filter 0.15s linear;
+}
+.sheet.sheetFit .rowAction::before,
+.sheet.sheetFit .rowAction::after {
+  position: absolute;
+  top: -10px;
+  bottom: -10px;
+  background: rgba(45, 0, 8, 0.38);
+  content: '';
+  transform: skewX(-42deg);
+}
+.sheet.sheetFit .rowAction::before {
+  right: 26px;
+  width: 14px;
+}
+.sheet.sheetFit .rowAction::after {
+  right: 8px;
+  width: 8px;
+}
+.sheet.sheetFit .rowAction:hover {
+  background: linear-gradient(135deg, #c41024, #780b18);
+  color: #f5f5f5;
+  filter: brightness(1.12);
+}
+.sheet.sheetFit .roomInput {
+  width: 96px;
+  height: 46px;
+  border: 1px solid #302c30;
+  border-radius: 8px;
+  background: #121113;
+  font-family: var(--f-display);
+  font-size: 20px;
+}
+.sheet.sheetFit .roomInput:focus {
+  border-color: #ff3548;
+  box-shadow: none;
 }

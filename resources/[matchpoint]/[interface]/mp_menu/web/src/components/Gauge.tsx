@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 type Ctx = CanvasRenderingContext2D;
 
-const EMBER = '#f2d40c';
+const EMBER = '#e6192e';
 const START = Math.PI * 0.75;
 const SWEEP = Math.PI * 1.5;
 

@@ -5,7 +5,7 @@ type Ctx = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 const START = -Math.PI / 2;
 const IVORY = '236, 233, 227';
-const EMBER = '#f2d40c';
+const EMBER = '#e6192e';
 
 function layer(size: number, paint: (ctx: Ctx, c: number) => void) {
   const canvas = document.createElement('canvas');
@@ -173,8 +173,8 @@ export function RankEngine({ size, progress, color, energy, searching, charge = 
       ctx.clearRect(0, 0, full, full);
 
       const halo = ctx.createRadialGradient(c, c, 80 * unit, c, c, 300 * unit);
-      halo.addColorStop(0, `rgba(242, 212, 12, ${0.03 + boost * 0.22})`);
-      halo.addColorStop(1, 'rgba(242, 212, 12, 0)');
+      halo.addColorStop(0, `rgba(230, 25, 46, ${0.03 + boost * 0.22})`);
+      halo.addColorStop(1, 'rgba(230, 25, 46, 0)');
       ctx.fillStyle = halo;
       ctx.fillRect(0, 0, full, full);
 
@@ -225,9 +225,9 @@ export function RankEngine({ size, progress, color, energy, searching, charge = 
       if (state.searching) {
         const head = now / 900;
         const sweep = ctx.createConicGradient(head, c, c);
-        sweep.addColorStop(0, 'rgba(242, 212, 12, 0)');
-        sweep.addColorStop(0.82, 'rgba(242, 212, 12, 0)');
-        sweep.addColorStop(1, 'rgba(242, 212, 12, 0.34)');
+        sweep.addColorStop(0, 'rgba(230, 25, 46, 0)');
+        sweep.addColorStop(0.82, 'rgba(230, 25, 46, 0)');
+        sweep.addColorStop(1, 'rgba(230, 25, 46, 0.34)');
         ctx.fillStyle = sweep;
         ctx.beginPath();
         ctx.arc(c, c, 240 * unit, 0, TAU);
@@ -235,7 +235,7 @@ export function RankEngine({ size, progress, color, energy, searching, charge = 
         ctx.fill();
         shock = (shock + dt * 0.45) % 1;
         ctx.lineWidth = 1.5 * unit;
-        ctx.strokeStyle = `rgba(242, 212, 12, ${(1 - shock) * 0.55})`;
+        ctx.strokeStyle = `rgba(230, 25, 46, ${(1 - shock) * 0.55})`;
         ctx.beginPath();
         ctx.arc(c, c, (150 + shock * 165) * unit, 0, TAU);
         ctx.stroke();

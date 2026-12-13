@@ -39,13 +39,13 @@
   bottom: -1px;
   left: 0;
   height: 3px;
-  background: #f2d40c;
+  background: #e6192e;
   transform: scaleX(0);
   transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .tabs .tabOn {
-  background: rgba(242, 212, 12, 0.05);
-  color: #f2d40c;
+  background: rgba(230, 25, 46, 0.05);
+  color: #e6192e;
 }
 .tabs .tabOn::after {
   transform: scaleX(1);
@@ -60,7 +60,7 @@
 }
 .tabs span b {
   margin-right: 6px;
-  color: #f2d40c;
+  color: #e6192e;
   font-family: var(--f-display);
   font-size: 22px;
   font-weight: 400;
@@ -101,7 +101,7 @@
   animation: stepUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .step1 {
-  --c: 242, 212, 12;
+  --c: 230, 25, 46;
 }
 .step2 {
   --c: 200, 204, 212;
@@ -192,7 +192,7 @@
   opacity: 0.45;
 }
 .step.mine {
-  box-shadow: inset 0 0 0 2px #f2d40c;
+  box-shadow: inset 0 0 0 2px #e6192e;
 }
 
 .list {
@@ -280,7 +280,7 @@
   bottom: 0;
   left: 0;
   height: 2px;
-  background: rgba(242, 212, 12, 0.5);
+  background: rgba(230, 25, 46, 0.5);
   transform-origin: left;
 }
 .list .open {
@@ -294,11 +294,11 @@
   font-weight: 400;
 }
 .list .mine {
-  background: rgba(242, 212, 12, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(242, 212, 12, 0.5);
+  background: rgba(230, 25, 46, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(230, 25, 46, 0.5);
 }
 .list .mine > i {
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
 }
 
@@ -306,8 +306,8 @@
   display: flex;
   gap: 14px;
   padding: 0 20px 0 16px;
-  background: rgba(242, 212, 12, 0.08);
-  box-shadow: inset 0 0 0 1px rgba(242, 212, 12, 0.45);
+  background: rgba(230, 25, 46, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(230, 25, 46, 0.45);
   animation-delay: 0.25s;
 }
 .you > div {
@@ -316,7 +316,7 @@
 }
 .you em {
   display: block;
-  color: #f2d40c;
+  color: #e6192e;
   font-size: 11px;
   font-style: normal;
   font-weight: 700;
@@ -415,7 +415,7 @@
   left: 96px;
   padding: 3px 8px;
   border-radius: 6px;
-  background: #f2d40c;
+  background: #e6192e;
   color: #101010;
   font-size: 11px;
   font-weight: 700;
@@ -435,9 +435,9 @@
 }
 .list .mine {
   box-shadow: none;
-  background: rgba(242, 212, 12, 0.1);
+  background: rgba(230, 25, 46, 0.1);
 }
 .list .you {
   box-shadow: none;
-  background: rgba(242, 212, 12, 0.1);
+  background: rgba(230, 25, 46, 0.1);
 }

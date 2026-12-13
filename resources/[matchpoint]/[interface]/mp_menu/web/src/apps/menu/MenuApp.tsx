@@ -1,12 +1,11 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { call } from '../../core/nui';
+import { local, t, t as tr, useLang } from '../../core/i18n';
 import { playSound } from '../../core/audio';
 import { Face } from '../../components/Face';
 import { StencilIcon, type StencilName } from '../../components/paint/StencilIcon';
 import { RankEngine } from '../lobby/RankEngine';
-import { Leaderboard } from './Leaderboard';
 import { TileArt } from './TileArt';
-import { CrosshairStudio, SkyStudio, type CrosshairView, type SkyView } from './Studio';
 import styles from './menu.module.css';
 
 interface Profile {
@@ -34,6 +33,8 @@ interface Car {
   description: string;
   price: number;
   owned: boolean;
+  labelAr?: string;
+  descriptionAr?: string;
 }
 interface Setting {
   key: string;
@@ -57,10 +58,9 @@ interface Payload {
   travel: Travel[];
   settings: Setting[];
   keys: { key: string; label: string }[];
-  crosshair?: CrosshairView;
-  sky?: SkyView;
+  page?: Page;
 }
-type Page = 'home' | 'board' | 'travel' | 'settings' | 'keys' | 'cars' | 'crosshair' | 'sky';
+type Page = 'home' | 'travel' | 'cars';
 
 const ERRORS: Record<string, string> = {
   in_match: 'Not available during a match',
@@ -79,21 +79,15 @@ const ERRORS: Record<string, string> = {
 };
 
 const TITLES: Record<Exclude<Page, 'home'>, string> = {
-  board: 'Dashboard',
   travel: 'Travel',
-  settings: 'Settings',
-  keys: 'Controls',
   cars: 'Cars',
-  crosshair: 'Crosshair',
-  sky: 'Sky',
 };
-const WIDE: Partial<Record<Page, string>> = { board: 'sheetWide', crosshair: 'sheetWide', sky: 'sheetWide sheetSide' };
 const TRAVEL_ICONS: Record<string, StencilName> = { pin: 'pin', hanger: 'hanger', crown: 'crown' };
 
 export function MenuApp({ payload }: { payload: unknown }) {
   const data = payload as Payload;
-  const [page, setPage] = useState<Page>('home');
-  const [settings, setSettings] = useState(data.settings);
+  useLang();
+  const [page, setPage] = useState<Page>(data.page && data.page in TITLES ? data.page : 'home');
   const [error, setError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [cars, setCars] = useState<Car[] | null>(null);
@@ -117,7 +111,7 @@ export function MenuApp({ payload }: { payload: unknown }) {
     const result = await call('menu', action, body);
     if (!result.ok) {
       playSound('error');
-      setError((result.error && ERRORS[result.error]) ?? 'Action failed');
+      setError(t((result.error && ERRORS[result.error]) ?? 'Action failed'));
       window.setTimeout(() => setError(null), 2600);
     }
   };
@@ -146,34 +140,11 @@ export function MenuApp({ payload }: { payload: unknown }) {
     const n = Number.parseInt(room.value, 10);
     if (!Number.isInteger(n) || n < 1 || n > (t.maxRoom ?? 999)) {
       playSound('error');
-      setError(`Room must be 1 to ${t.maxRoom ?? 999}`);
+      setError(`${tr('Room must be 1 to')} ${t.maxRoom ?? 999}`);
       window.setTimeout(() => setError(null), 2600);
       return;
     }
     run('travel', { key: t.key, bucket: n });
-  };
-
-  const choose = (s: Setting) => {
-    const options = s.options ?? [];
-    if (options.length === 0) return;
-    const index = options.findIndex((o) => o.value === s.value);
-    const value = options[(index + 1) % options.length].value;
-    setSettings((list) => list.map((x) => (x.key === s.key ? { ...x, value } : x)));
-    run('setting', { key: s.key, value });
-  };
-
-  const slide = (key: string, value: number, commit: boolean) => {
-    setSettings((list) => list.map((s) => (s.key === key ? { ...s, value } : s)));
-    if (commit) run('setting', { key, value });
-  };
-
-  const commit = (key: string, value: boolean | number | string) => {
-    void run('setting', { key, value });
-  };
-
-  const toggle = (key: string, value: boolean) => {
-    setSettings((list) => list.map((s) => (s.key === key ? { ...s, value } : s)));
-    run('setting', { key, value });
   };
 
   const rows: { id: string; label: string; note: string; icon: StencilName; onClick: () => void }[] = [
@@ -188,7 +159,6 @@ export function MenuApp({ payload }: { payload: unknown }) {
           },
         ]
       : []),
-    { id: 'board', label: 'Dashboard', note: 'Top rank, kills and coins', icon: 'trophy', onClick: () => go('board') },
     { id: 'wardrobe', label: 'Wardrobe', note: 'Clothes and look', icon: 'shirt', onClick: () => run('wardrobe') },
     { id: 'travel', label: 'Travel', note: 'Lobby, streets and ranges', icon: 'compass', onClick: () => go('travel') },
     ...(data.shop
@@ -204,29 +174,16 @@ export function MenuApp({ payload }: { payload: unknown }) {
           },
         ]
       : []),
-    {
-      id: 'settings',
-      label: 'Settings',
-      note: 'Crosshair, recoil, weather',
-      icon: 'gear',
-      onClick: () => go('settings'),
-    },
-    { id: 'keys', label: 'Controls', note: 'All the keys', icon: 'keys', onClick: () => go('keys') },
   ];
   if (data.staff)
     rows.push({ id: 'admin', label: 'Staff', note: 'Admin panel', icon: 'shield', onClick: () => run('admin') });
 
-  const switches = settings.filter((s) => s.type !== 'percent' && s.type !== 'choice');
-  const enabled = switches.filter((s) => s.value === true).length;
   const stats: Record<string, string> = {
-    board: p ? `${p.rating} SR` : 'Top 10',
-    shop: data.shop ? `${data.shop.balance.toLocaleString()} coins` : '',
-    wardrobe: 'Your look',
-    travel: `${data.travel.length} places`,
-    cars: cars ? `${cars.filter((c) => c.owned).length} owned` : 'Garage',
-    settings: `${enabled} of ${switches.length} on`,
-    keys: `${data.keys.length} keys`,
-    admin: 'Staff tools',
+    shop: data.shop ? `${data.shop.balance.toLocaleString()} ${t('coins')}` : '',
+    wardrobe: t('Your look'),
+    travel: `${data.travel.length} ${t('places')}`,
+    cars: cars ? `${cars.filter((c) => c.owned).length} ${t('owned')}` : t('Garage'),
+    admin: t('Staff tools'),
   };
 
   return (
@@ -237,7 +194,7 @@ export function MenuApp({ payload }: { payload: unknown }) {
         </div>
         <div className={styles.deckTopRight}>
           <span>
-            <b>{data.online}</b> online
+            <b>{data.online}</b> {t('online')}
           </span>
           {error && <em>{error}</em>}
           <button
@@ -246,7 +203,7 @@ export function MenuApp({ payload }: { payload: unknown }) {
             onClick={() => (leaving ? run('leave') : setLeaving(true))}
             onMouseLeave={() => setLeaving(false)}
           >
-            {leaving ? 'Click again to leave' : 'Leave server'}
+            {t(leaving ? 'Click again to leave' : 'Leave server')}
           </button>
           <button type="button" className={styles.deckLeave} onClick={() => call('menu', 'close')}>
             ESC
@@ -255,41 +212,18 @@ export function MenuApp({ payload }: { payload: unknown }) {
       </header>
 
       {page !== 'home' && (
-        <section
-          key={page}
-          className={`${styles.sheet} ${
-            WIDE[page]
-              ? WIDE[page]!.split(' ')
-                  .map((c) => styles[c])
-                  .join(' ')
-              : styles.sheetFit
-          }`}
-        >
-          {!WIDE[page] && <TileArt id={page} />}
+        <section key={page} className={`${styles.sheet} ${styles.sheetFit}`}>
           <header>
-            <h2>{TITLES[page]}</h2>
-            <button
-              type="button"
-              aria-label="Close"
-              onClick={() => go(page === 'crosshair' || page === 'sky' ? 'settings' : 'home')}
-            >
-              {page === 'crosshair' || page === 'sky' ? 'Back' : 'Close'}
+            <h2>{t(TITLES[page])}</h2>
+            <button type="button" aria-label="Close" onClick={() => go('home')}>
+              {t('Close')}
             </button>
           </header>
           <div className={styles.sub}>
-            {page === 'board' && (
-              <Leaderboard
-                me={data.name}
-                avatar={data.avatar}
-                profile={p}
-                onError={() => setError('Dashboard unavailable')}
-              />
-            )}
-
             {page === 'travel' &&
               data.travel.map((t) => (
                 <div key={t.key} className={styles.subRow}>
-                  <StencilIcon name={TRAVEL_ICONS[t.icon] ?? 'pin'} size={30} color="#b9b8b6" />
+                  <StencilIcon name={TRAVEL_ICONS[t.icon] ?? 'pin'} size={30} color="#e6192e" />
                   <span>
                     <b>{t.label}</b>
                     <small>{t.description}</small>
@@ -301,7 +235,7 @@ export function MenuApp({ payload }: { payload: unknown }) {
                       inputMode="numeric"
                       maxLength={5}
                       autoFocus
-                      placeholder="Room"
+                      placeholder={tr('Room')}
                       value={room.value}
                       onChange={(e) => setRoom({ key: t.key, value: e.target.value.replace(/\D/g, '') })}
                       onKeyDown={(e) => {
@@ -310,7 +244,7 @@ export function MenuApp({ payload }: { payload: unknown }) {
                     />
                   )}
                   <button type="button" className={styles.rowAction} onClick={() => travel(t)}>
-                    {t.room && room?.key !== t.key ? 'Pick room' : 'Go'}
+                    {tr(t.room && room?.key !== t.key ? 'Pick room' : 'Go')}
                   </button>
                 </div>
               ))}
@@ -318,14 +252,14 @@ export function MenuApp({ payload }: { payload: unknown }) {
             {page === 'cars' && cars === null && (
               <div className={styles.subRow}>
                 <span>
-                  <b>Loading</b>
+                  <b>{t('Loading')}</b>
                 </span>
               </div>
             )}
             {page === 'cars' && cars !== null && cars.length === 0 && (
               <div className={styles.subRow}>
                 <span>
-                  <b>No cars available</b>
+                  <b>{t('No cars available')}</b>
                 </span>
               </div>
             )}
@@ -334,16 +268,18 @@ export function MenuApp({ payload }: { payload: unknown }) {
               cars.map((c) => (
                 <div key={c.key} className={styles.subRow}>
                   <span>
-                    <b>{c.label}</b>
-                    <small>{c.owned ? c.description : `${c.price.toLocaleString()} coins in the shop`}</small>
+                    <b>{local(c, 'label')}</b>
+                    <small>
+                      {c.owned ? local(c, 'description') : `${c.price.toLocaleString()} ${t('coins in the shop')}`}
+                    </small>
                   </span>
                   {c.owned ? (
                     <button type="button" className={styles.rowAction} onClick={() => run('spawnCar', { key: c.key })}>
-                      Spawn
+                      {t('Spawn')}
                     </button>
                   ) : (
                     <button type="button" className={styles.rowAction} onClick={() => run('shop')}>
-                      Buy
+                      {t('Buy')}
                     </button>
                   )}
                 </div>
@@ -351,106 +287,17 @@ export function MenuApp({ payload }: { payload: unknown }) {
             {page === 'cars' && cars !== null && cars.some((c) => c.owned) && (
               <div className={styles.subRow}>
                 <span>
-                  <b>Put the car away</b>
-                  <small>Removes your spawned car</small>
+                  <b>{t('Put the car away')}</b>
+                  <small>{t('Removes your spawned car')}</small>
                 </span>
                 <button type="button" className={styles.rowAction} onClick={() => run('storeCar')}>
-                  Store
+                  {t('Store')}
                 </button>
               </div>
             )}
-
-            {page === 'crosshair' && data.crosshair && <CrosshairStudio view={data.crosshair} onCommit={commit} />}
-            {page === 'sky' && data.sky && <SkyStudio view={data.sky} onCommit={commit} />}
-
-            {page === 'settings' && data.crosshair && (
-              <div className={styles.subRow}>
-                <span>
-                  <b>Crosshair and recoil</b>
-                  <small>See every design and pick yours</small>
-                </span>
-                <button type="button" className={styles.rowAction} onClick={() => go('crosshair')}>
-                  Open
-                </button>
-              </div>
-            )}
-            {page === 'settings' && data.sky && (
-              <div className={styles.subRow}>
-                <span>
-                  <b>Weather and time</b>
-                  <small>Your own sky, only you see it</small>
-                </span>
-                <button type="button" className={styles.rowAction} onClick={() => go('sky')}>
-                  Open
-                </button>
-              </div>
-            )}
-            {page === 'settings' &&
-              settings.map((s) =>
-                s.type === 'choice' ? (
-                  <button key={s.key} type="button" className={styles.subRow} onClick={() => choose(s)}>
-                    <span>
-                      <b>{s.label}</b>
-                      <small>{s.description}</small>
-                    </span>
-                    <kbd>{s.options?.find((o) => o.value === s.value)?.label ?? String(s.value)}</kbd>
-                  </button>
-                ) : s.type === 'percent' ? (
-                  <div key={s.key} className={styles.subRow}>
-                    <span>
-                      <b>{s.label}</b>
-                      <small>{s.description}</small>
-                    </span>
-                    <input
-                      className={styles.slider}
-                      type="range"
-                      min={s.min ?? 0}
-                      max={s.max ?? 100}
-                      step={s.step ?? 1}
-                      value={Number(s.value)}
-                      aria-label={s.label}
-                      style={
-                        {
-                          '--fill': `${((Number(s.value) - (s.min ?? 0)) / Math.max(1, (s.max ?? 100) - (s.min ?? 0))) * 100}%`,
-                        } as CSSProperties
-                      }
-                      onChange={(e) => slide(s.key, Number(e.target.value), false)}
-                      onPointerUp={(e) => slide(s.key, Number(e.currentTarget.value), true)}
-                      onKeyUp={(e) => slide(s.key, Number(e.currentTarget.value), true)}
-                    />
-                    <em className={styles.sliderValue}>{Number(s.value)}%</em>
-                  </div>
-                ) : (
-                  <button
-                    key={s.key}
-                    type="button"
-                    className={styles.subRow}
-                    role="switch"
-                    aria-checked={s.value === true}
-                    onClick={() => toggle(s.key, !s.value)}
-                  >
-                    <span>
-                      <b>{s.label}</b>
-                      <small>{s.description}</small>
-                    </span>
-                    <i className={`${styles.lever} ${s.value ? styles.leverOn : ''}`} />
-                  </button>
-                ),
-              )}
-
-            {page === 'keys' &&
-              data.keys.map((k) => (
-                <div key={k.key} className={styles.subRow}>
-                  <span>
-                    <b>{k.label}</b>
-                  </span>
-                  <kbd>{k.key}</kbd>
-                </div>
-              ))}
           </div>
         </section>
       )}
-
       <section className={styles.deckPlayer}>
         <Face src={data.avatar} tier={p?.tier ?? 'Bronze'} color={p?.color ?? '#94959b'} size={112} />
         <div>
@@ -465,7 +312,7 @@ export function MenuApp({ payload }: { payload: unknown }) {
                 {p.placement > 0 && (
                   <>
                     {' '}
-                    <i>/</i> {p.placement} placement left
+                    <i>/</i> {p.placement} {t('placement left')}
                   </>
                 )}
               </>
@@ -491,23 +338,23 @@ export function MenuApp({ payload }: { payload: unknown }) {
             <RankEngine
               size={330}
               progress={p?.progress ?? 0}
-              color={p?.color ?? '#f2d40c'}
+              color={p?.color ?? '#e6192e'}
               energy={energy}
               searching={false}
               charge={false}
             />
           </span>
           <i>01</i>
-          <b>Ranked</b>
-          <small>Find a match, party up, climb</small>
+          <b>{t('Ranked')}</b>
+          <small>{t('Find a match, party up, climb')}</small>
           {p && (
             <dl className={styles.heroStats}>
               <div>
-                <dt>Rating</dt>
+                <dt>{t('Rating')}</dt>
                 <dd>{p.rating}</dd>
               </div>
               <div>
-                <dt>Wins</dt>
+                <dt>{t('Wins')}</dt>
                 <dd>{p.wins}</dd>
               </div>
               <div>
@@ -522,15 +369,15 @@ export function MenuApp({ payload }: { payload: unknown }) {
             key={row.id}
             type="button"
             style={{ animationDelay: `${0.06 + i * 0.04}s` }}
-            className={`${styles.tile} ${page === row.id || (row.id === 'settings' && (page === 'crosshair' || page === 'sky')) ? styles.tileOn : ''}`}
+            className={`${styles.tile} ${page === row.id ? styles.tileOn : ''}`}
             onClick={row.onClick}
             onMouseEnter={() => playSound('hover')}
           >
             <TileArt id={row.id} />
             <i>{String(i + 2).padStart(2, '0')}</i>
             <em>{stats[row.id]}</em>
-            <b>{row.label}</b>
-            <small>{row.note}</small>
+            <b>{t(row.label)}</b>
+            <small>{t(row.note)}</small>
           </button>
         ))}
       </nav>

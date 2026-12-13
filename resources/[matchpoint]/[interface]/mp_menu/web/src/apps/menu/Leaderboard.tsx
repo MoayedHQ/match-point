@@ -225,7 +225,7 @@ export function Leaderboard({
                         <StencilIcon
                           name="crown"
                           size={index === 0 ? 64 : 48}
-                          color={index === 0 ? '#f2d40c' : 'rgba(236, 236, 236, 0.4)'}
+                          color={index === 0 ? '#e6192e' : 'rgba(236, 236, 236, 0.4)'}
                         />
                       )
                     }
